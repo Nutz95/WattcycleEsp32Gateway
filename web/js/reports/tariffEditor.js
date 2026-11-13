@@ -2,6 +2,7 @@
   let root = null;
   let draft = null;
   let onChange = null;
+  const openState = { subscription: true, providers: false, manual: false };
 
   function cloneConfig(config) {
     return JSON.parse(JSON.stringify(config));
@@ -18,177 +19,81 @@
     if (onChange) onChange(cloneConfig(ensureDraft()));
   }
 
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    return node;
+  function refreshSummary() {
+    if (!root) return;
+    const host = root.querySelector("[data-tariff-summary]");
+    if (host) {
+      global.WattcycleTariffSummary.renderSummaryTable(host, ensureDraft());
+    }
   }
 
-  function labeledInput(labelText, input) {
-    const label = el("label", "tariff-field");
-    label.appendChild(document.createTextNode(labelText));
-    label.appendChild(input);
-    return label;
+  function trackAccordion(details, key) {
+    details.addEventListener("toggle", function () {
+      openState[key] = details.open;
+    });
   }
 
-  function numberInput(value, min, max, step) {
-    const input = document.createElement("input");
-    input.type = "number";
-    input.min = String(min);
-    input.max = String(max);
-    input.step = String(step);
-    input.value = String(value);
-    return input;
-  }
-
-  function textInput(value, maxLength, placeholder) {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.maxLength = maxLength;
-    input.value = value || "";
-    if (placeholder) input.placeholder = placeholder;
-    return input;
-  }
-
-  function renderInterval(band, interval, iIndex, wIndex, bIndex) {
-    const row = el("div", "tariff-interval-row");
-    const start = textInput(interval.start, 5, "22:00");
-    const end = textInput(interval.end, 5, "06:00");
-    start.addEventListener("change", function () {
-      draft.windows[wIndex].bands[bIndex].intervals[iIndex].start = start.value.trim();
-      emit();
-    });
-    end.addEventListener("change", function () {
-      draft.windows[wIndex].bands[bIndex].intervals[iIndex].end = end.value.trim();
-      emit();
-    });
-    row.appendChild(labeledInput("Début", start));
-    row.appendChild(labeledInput("Fin", end));
-    const remove = el("button", "ghost-btn", "Retirer créneau");
-    remove.type = "button";
-    remove.addEventListener("click", function () {
-      draft.windows[wIndex].bands[bIndex].intervals.splice(iIndex, 1);
-      paint();
-      emit();
-    });
-    row.appendChild(remove);
-    return row;
-  }
-
-  function renderBand(band, bIndex, wIndex) {
-    const box = el("div", "tariff-band");
-    box.appendChild(el("h4", null, "Bande " + (bIndex + 1)));
-    const name = textInput(band.name, 16, "HP");
-    name.addEventListener("change", function () {
-      draft.windows[wIndex].bands[bIndex].name = name.value.trim();
-      emit();
-    });
-    const rate = numberInput(band.euroPerKwh, 0, 5, 0.0001);
-    rate.addEventListener("change", function () {
-      draft.windows[wIndex].bands[bIndex].euroPerKwh = Number(rate.value);
-      emit();
-    });
-    box.appendChild(labeledInput("Nom", name));
-    box.appendChild(labeledInput("€ / kWh", rate));
-    (band.intervals || []).forEach(function (interval, iIndex) {
-      box.appendChild(renderInterval(band, interval, iIndex, wIndex, bIndex));
-    });
-    const addInterval = el("button", "ghost-btn", "Ajouter créneau");
-    addInterval.type = "button";
-    addInterval.addEventListener("click", function () {
-      draft.windows[wIndex].bands[bIndex].intervals.push({ start: "00:00", end: "06:00" });
-      paint();
-      emit();
-    });
-    const removeBand = el("button", "ghost-btn", "Supprimer bande");
-    removeBand.type = "button";
-    removeBand.addEventListener("click", function () {
-      draft.windows[wIndex].bands.splice(bIndex, 1);
-      paint();
-      emit();
-    });
-    box.appendChild(addInterval);
-    box.appendChild(removeBand);
-    return box;
-  }
-
-  function renderWindow(win, wIndex) {
-    const box = el("div", "tariff-window");
-    box.appendChild(el("h3", null, "Période " + (wIndex + 1)));
-    const from = textInput(win.from, 5, "01-01");
-    const to = textInput(win.to, 5, "12-31");
-    from.addEventListener("change", function () {
-      draft.windows[wIndex].from = from.value.trim();
-      emit();
-    });
-    to.addEventListener("change", function () {
-      draft.windows[wIndex].to = to.value.trim();
-      emit();
-    });
-    box.appendChild(labeledInput("Du (MM-JJ)", from));
-    box.appendChild(labeledInput("Au (MM-JJ)", to));
-    box.appendChild(el("p", "hint", "Exemple : 01-01 → 12-31 pour toute l’année (UTC locale du navigateur)."));
-    (win.bands || []).forEach(function (band, bIndex) {
-      box.appendChild(renderBand(band, bIndex, wIndex));
-    });
-    const addBand = el("button", "ghost-btn", "Ajouter bande");
-    addBand.type = "button";
-    addBand.addEventListener("click", function () {
-      draft.windows[wIndex].bands.push({
-        name: "HP",
-        euroPerKwh: 0.2,
-        intervals: [{ start: "06:00", end: "22:00" }],
-      });
-      paint();
-      emit();
-    });
-    const removeWin = el("button", "ghost-btn", "Supprimer période");
-    removeWin.type = "button";
-    removeWin.addEventListener("click", function () {
-      draft.windows.splice(wIndex, 1);
-      paint();
-      emit();
-    });
-    box.appendChild(addBand);
-    box.appendChild(removeWin);
-    return box;
+  function api() {
+    return {
+      draft: ensureDraft(),
+      emit: emit,
+      refreshSummary: refreshSummary,
+      repaint: paint,
+    };
   }
 
   function paint() {
     if (!root) return;
     root.innerHTML = "";
     const cfg = ensureDraft();
-    const currency = textInput(cfg.currency || "EUR", 3, "EUR");
-    currency.addEventListener("change", function () {
-      draft.currency = currency.value.trim().toUpperCase();
-      emit();
-    });
-    root.appendChild(labeledInput("Devise (ISO)", currency));
-    (cfg.windows || []).forEach(function (win, wIndex) {
-      root.appendChild(renderWindow(win, wIndex));
-    });
-    const addWin = el("button", "ghost-btn", "Ajouter période");
-    addWin.type = "button";
-    addWin.addEventListener("click", function () {
-      draft.windows.push({
-        id: "w" + Date.now(),
-        from: "01-01",
-        to: "12-31",
-        bands: [
-          { name: "HP", euroPerKwh: 0.2, intervals: [{ start: "06:00", end: "22:00" }] },
-          { name: "HC", euroPerKwh: 0.12, intervals: [{ start: "22:00", end: "06:00" }] },
-        ],
-      });
-      paint();
-      emit();
-    });
-    root.appendChild(addWin);
+    const d = global.WattcycleTariffDom;
+
+    root.appendChild(d.el("h3", null, "Récapitulatif"));
+    root.appendChild(
+      d.el(
+        "p",
+        "hint",
+        "Synthèse de l’actif et du profil manuel. Enregistrer = IndexedDB navigateur. Catalogue / Tempo = sync hub (P1)."
+      )
+    );
+    const summaryHost = d.el("div", "tariff-summary");
+    summaryHost.setAttribute("data-tariff-summary", "1");
+    root.appendChild(summaryHost);
+    global.WattcycleTariffSummary.renderSummaryTable(summaryHost, cfg);
+
+    const handle = api();
+    const sub = global.WattcycleTariffAccordion.makeAccordion(
+      "Abonnements",
+      global.WattcycleTariffSubscriptionForm.render(cfg, handle),
+      openState.subscription
+    );
+    trackAccordion(sub, "subscription");
+    root.appendChild(sub);
+
+    const prov = global.WattcycleTariffAccordion.makeAccordion(
+      "Providers",
+      global.WattcycleTariffProvidersForm.render(cfg, handle),
+      openState.providers
+    );
+    trackAccordion(prov, "providers");
+    root.appendChild(prov);
+
+    const man = global.WattcycleTariffAccordion.makeAccordion(
+      "Profil manuel HC/HP",
+      global.WattcycleTariffManualForm.render(handle),
+      openState.manual
+    );
+    trackAccordion(man, "manual");
+    root.appendChild(man);
   }
 
   function mount(container, config, changeHandler) {
     root = container;
-    draft = cloneConfig(config || global.WattcycleTariffStore.defaultConfig());
+    draft = cloneConfig(
+      global.WattcycleSubscriptionMigrate.migrate(
+        config || global.WattcycleTariffStore.defaultConfig()
+      )
+    );
     onChange = changeHandler;
     paint();
   }
@@ -198,7 +103,7 @@
   }
 
   function setDraft(config) {
-    draft = cloneConfig(config);
+    draft = cloneConfig(global.WattcycleSubscriptionMigrate.migrate(config));
     paint();
     emit();
   }

@@ -2,6 +2,18 @@
   let bound = false;
   let loading = false;
   let tariffConfig = null;
+
+  function pricingConfig() {
+    return global.WattcycleTariffStore.costingView(tariffConfig);
+  }
+
+  function pricingBlockedMessage() {
+    const view = pricingConfig();
+    if (view && view.meta && view.meta.mode === "unavailable") {
+      return view.meta.reason;
+    }
+    return null;
+  }
   let lastFlow = null;
   let lastPlugs = null;
   let lastEcoCost = null;
@@ -80,7 +92,7 @@
     const daily = (roll.days || []).filter(Boolean);
     // Stack Eco AC-in Wh by tariff band (same HP/HC colours as plugs).
     const cats = daily.map(function (day) {
-      const ecoBuckets = global.WattcycleReportsCosting.costEcoDay(tariffConfig, day);
+      const ecoBuckets = global.WattcycleReportsCosting.costEcoDay(pricingConfig(), day);
       return {
         label: global.WattcycleDateFormat.ymdToDmy(day.date).slice(0, 5),
         values: bucketsToHpHc(ecoBuckets),
@@ -101,7 +113,7 @@
     daily.forEach(function (day) {
       global.WattcycleReportsCosting.mergeBuckets(
         ecoRoll,
-        global.WattcycleReportsCosting.costEcoDay(tariffConfig, day)
+        global.WattcycleReportsCosting.costEcoDay(pricingConfig(), day)
       );
     });
     const pieSource = ecoRoll.totalWh > 0 ? ecoRoll : cost;
@@ -155,6 +167,7 @@
     lastFlow = { roll: roll, cost: cost };
     lastEcoCost = ecoCost || global.WattcycleReportsCosting.emptyBuckets();
     const currency = (tariffConfig && tariffConfig.currency) || "EUR";
+    const blocked = pricingBlockedMessage();
     setText("repPackIn", fmtWh(roll.packInWh));
     setText("repPackOut", fmtWh(roll.packOutWh));
     setText("repSolar", fmtWh(roll.solarWh));
@@ -165,30 +178,35 @@
         : "—"
     );
     setText("repEcoIn", fmtWh(roll.ecoAcInWh));
-    setText("repEcoCost", fmtCost(lastEcoCost.totalCost, currency));
-    const savings = global.WattcycleReportsCosting.hcVersusHpSavings(tariffConfig, lastEcoCost);
+    setText("repEcoCost", blocked ? "—" : fmtCost(lastEcoCost.totalCost, currency));
+    const savings = blocked
+      ? {}
+      : global.WattcycleReportsCosting.hcVersusHpSavings(pricingConfig(), lastEcoCost);
     setText(
       "repEcoSavings",
-      Number.isFinite(savings.savings)
+      !blocked && Number.isFinite(savings.savings)
         ? fmtCost(savings.savings, currency) +
             " (HC " +
             fmtWh(savings.hcWh) +
             ")"
         : "—"
     );
-    setText("repFlowCost", fmtCost(cost.totalCost, currency));
+    setText("repFlowCost", blocked ? "—" : fmtCost(cost.totalCost, currency));
     if (activePanel === "flow") renderFlowCharts(roll, cost);
   }
 
   function renderPlugs(roll, cost) {
     lastPlugs = { roll: roll, cost: cost };
     const currency = (tariffConfig && tariffConfig.currency) || "EUR";
+    const blocked = pricingBlockedMessage();
     setText("repPlugsTotal", fmtWh(roll.totalWh));
-    setText("repPlugsCost", fmtCost(cost.totalCost, currency));
-    const savings = global.WattcycleReportsCosting.hcVersusHpSavings(tariffConfig, cost);
+    setText("repPlugsCost", blocked ? "—" : fmtCost(cost.totalCost, currency));
+    const savings = blocked
+      ? {}
+      : global.WattcycleReportsCosting.hcVersusHpSavings(pricingConfig(), cost);
     setText(
       "repPlugsSavings",
-      Number.isFinite(savings.savings) ? fmtCost(savings.savings, currency) : "—"
+      !blocked && Number.isFinite(savings.savings) ? fmtCost(savings.savings, currency) : "—"
     );
     if (activePanel === "plugs") renderPlugCharts(roll, cost);
     const tbody = document.querySelector("#reportsPlugTable tbody");
@@ -336,25 +354,28 @@
       const plugRoll = global.WattcycleReportsPeriod.sumPlugDays(plugDays);
       const flowCost = global.WattcycleReportsCosting.emptyBuckets();
       const ecoCost = global.WattcycleReportsCosting.emptyBuckets();
-      packDays.forEach(function (day) {
-        if (!day) return;
-        global.WattcycleReportsCosting.mergeBuckets(
-          flowCost,
-          global.WattcycleReportsCosting.costPackDay(tariffConfig, day)
-        );
-        global.WattcycleReportsCosting.mergeBuckets(
-          ecoCost,
-          global.WattcycleReportsCosting.costEcoDay(tariffConfig, day)
-        );
-      });
       const plugCost = global.WattcycleReportsCosting.emptyBuckets();
-      plugDays.forEach(function (day) {
-        if (!day) return;
-        global.WattcycleReportsCosting.mergeBuckets(
-          plugCost,
-          global.WattcycleReportsCosting.costPlugDay(tariffConfig, day)
-        );
-      });
+      const blocked = pricingBlockedMessage();
+      if (!blocked) {
+        packDays.forEach(function (day) {
+          if (!day) return;
+          global.WattcycleReportsCosting.mergeBuckets(
+            flowCost,
+            global.WattcycleReportsCosting.costPackDay(pricingConfig(), day)
+          );
+          global.WattcycleReportsCosting.mergeBuckets(
+            ecoCost,
+            global.WattcycleReportsCosting.costEcoDay(pricingConfig(), day)
+          );
+        });
+        plugDays.forEach(function (day) {
+          if (!day) return;
+          global.WattcycleReportsCosting.mergeBuckets(
+            plugCost,
+            global.WattcycleReportsCosting.costPlugDay(pricingConfig(), day)
+          );
+        });
+      }
       // Prefer priced Wh on plug rollup totals for consistency with the table.
       let pricedWh = 0;
       (plugRoll.plugs || []).forEach(function (plug) {
@@ -368,12 +389,13 @@
       renderFlow(packRoll, flowCost, ecoCost);
       renderPlugs(plugRoll, plugCost);
       const loaded = packDays.filter(Boolean).length;
+      const pricingNote = blocked ? " Costing blocked: " + blocked : "";
       setLoading(
         false,
         totalSteps,
         totalSteps,
         "Loaded " + loaded + "/" + bounds.days.length + " pack days; plugs " +
-          plugDays.filter(Boolean).length + "/" + bounds.days.length + "."
+          plugDays.filter(Boolean).length + "/" + bounds.days.length + "." + pricingNote
       );
     } catch (error) {
       setLoading(false, 0, 1, "Load failed: " + (error && error.message ? error.message : "error"));
