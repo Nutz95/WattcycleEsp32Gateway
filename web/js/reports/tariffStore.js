@@ -5,28 +5,7 @@
   const KEY = "tariffs";
 
   function defaultConfig() {
-    return {
-      currency: "EUR",
-      windows: [
-        {
-          id: "default",
-          from: "01-01",
-          to: "12-31",
-          bands: [
-            {
-              name: "HP",
-              euroPerKwh: 0.2,
-              intervals: [{ start: "06:00", end: "22:00" }],
-            },
-            {
-              name: "HC",
-              euroPerKwh: 0.12,
-              intervals: [{ start: "22:00", end: "06:00" }],
-            },
-          ],
-        },
-      ],
-    };
+    return global.WattcycleSubscriptionMigrate.defaultSubscriptionConfig();
   }
 
   function openDb() {
@@ -64,13 +43,7 @@
           reject(req.error);
         };
       });
-      if (!value || !Array.isArray(value.windows)) {
-        return defaultConfig();
-      }
-      return {
-        currency: value.currency || "EUR",
-        windows: value.windows,
-      };
+      return global.WattcycleSubscriptionMigrate.migrate(value);
     } catch (error) {
       return defaultConfig();
     }
@@ -96,19 +69,20 @@
 
   function importJson(text) {
     const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.windows)) {
-      throw new Error("JSON invalide : champ windows manquant.");
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("JSON invalide.");
     }
-    return global.WattcycleTariffValidate.validateConfig({
-      currency: typeof parsed.currency === "string" ? parsed.currency : "EUR",
-      windows: parsed.windows,
-    });
+    return global.WattcycleTariffValidate.validateConfig(parsed);
   }
 
   async function saveValidated(config) {
     const clean = global.WattcycleTariffValidate.validateConfig(config);
     await save(clean);
     return clean;
+  }
+
+  function costingView(config) {
+    return global.WattcycleTariffPricingResolve.costingConfig(config);
   }
 
   global.WattcycleTariffStore = {
@@ -118,5 +92,6 @@
     saveValidated: saveValidated,
     exportJson: exportJson,
     importJson: importJson,
+    costingView: costingView,
   };
 })(window);
