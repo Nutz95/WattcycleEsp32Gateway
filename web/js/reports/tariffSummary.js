@@ -8,6 +8,11 @@
     return band.name + " · " + band.euroPerKwh + " €/kWh · " + (intervals || "—");
   }
 
+  /// Reject null/undefined — Number(null) is 0 and would look like a real rate.
+  function finiteRate(value) {
+    return value != null && value !== "" && Number.isFinite(Number(value));
+  }
+
   function buildSummary(config) {
     const cfg = global.WattcycleSubscriptionMigrate.migrate(config);
     const labels = global.WattcycleSubscriptionIds.PROFILE_LABELS;
@@ -39,16 +44,89 @@
     }
 
     if (cfg.catalogMeta && cfg.catalogMeta.fetchedAt) {
+      let catalogLine =
+        "Sync " +
+        cfg.catalogMeta.fetchedAt +
+        " via " +
+        (cfg.catalogMeta.providerId || "—");
+      if (cfg.catalogMeta.effectiveFrom) {
+        catalogLine += " · effet " + cfg.catalogMeta.effectiveFrom;
+      }
+      if (cfg.catalogMeta.powerKva) {
+        catalogLine += " · " + cfg.catalogMeta.powerKva + " kVA";
+      }
+      if (
+        cfg.catalogMeta.powerKva &&
+        Number(cfg.catalogMeta.powerKva) !== Number(cfg.powerKva)
+      ) {
+        catalogLine +=
+          " · DÉCALÉ (souscrit " + cfg.powerKva + " kVA — changer la puissance ou Sync)";
+      }
+      if (cfg.catalogMeta.stale) {
+        catalogLine +=
+          " · PÉRIMÉ (min " + (cfg.catalogMeta.minEffectiveFrom || "?") + ")";
+      }
       rows.push({
         label: "Catalogue",
-        value: "Sync " + cfg.catalogMeta.fetchedAt + " via " + (cfg.catalogMeta.providerId || "—"),
+        value: catalogLine,
       });
     } else {
       rows.push({
         label: "Catalogue Tarif Bleu / Tempo",
-        value: "Non synchronisé — fetch hub (P1). Les lignes « non chargé » ne s’affichent plus en faux négatif.",
+        value: "Non synchronisé — ouvrir Providers → Sync hub.",
       });
     }
+
+    const base = cfg.profiles.trv_base || {};
+    rows.push({
+      label: "Tarif Bleu Base",
+      value: finiteRate(base.rate)
+        ? base.rate + " €/kWh · abo " + (finiteRate(base.feePerMonth) ? base.feePerMonth : "—") + " €/mois"
+        : "non chargé · abo —",
+    });
+    const hphc = cfg.profiles.trv_hphc || {};
+    rows.push({
+      label: "Tarif Bleu HC/HP",
+      value:
+        (finiteRate(hphc.hp) ? "HP " + hphc.hp : "HP non chargé") +
+        " · " +
+        (finiteRate(hphc.hc) ? "HC " + hphc.hc : "HC non chargé") +
+        (finiteRate(hphc.feePerMonth) ? " · abo " + hphc.feePerMonth + " €/mois" : ""),
+    });
+    const tempo = cfg.profiles.trv_tempo || {};
+    const rc = tempo.ratesByColor;
+    if (rc && rc.blue && rc.white && rc.red) {
+      rows.push({
+        label: "Tempo (catalogue)",
+        value:
+          "Bleu " +
+          rc.blue.hp +
+          "/" +
+          rc.blue.hc +
+          " · Blanc " +
+          rc.white.hp +
+          "/" +
+          rc.white.hc +
+          " · Rouge " +
+          rc.red.hp +
+          "/" +
+          rc.red.hc +
+          (finiteRate(tempo.feePerMonth) ? " · abo " + tempo.feePerMonth + " €/mois" : ""),
+      });
+    } else {
+      rows.push({
+        label: "Tempo (catalogue)",
+        value: "non chargé",
+      });
+    }
+    const cal = cfg.tempoCalendar || {};
+    rows.push({
+      label: "Tempo couleurs",
+      kind: "tempo-days",
+      today: cal.today || "unknown",
+      tomorrow: cal.tomorrow || "unknown",
+      source: cal.source || null,
+    });
 
     rows.push({
       label: "Abonnement €/mois",
@@ -57,6 +135,24 @@
         : "Exclu du comparatif",
     });
     return rows;
+  }
+
+  function renderValueCell(td, row) {
+    if (row.kind === "tempo-days") {
+      const wrap = document.createElement("div");
+      wrap.className = "tempo-day-chip-row";
+      wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J ·", row.today));
+      wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J+1 ·", row.tomorrow));
+      if (row.source) {
+        const src = document.createElement("span");
+        src.className = "hint";
+        src.textContent = " · " + row.source;
+        wrap.appendChild(src);
+      }
+      td.appendChild(wrap);
+      return;
+    }
+    td.textContent = row.value;
   }
 
   function renderSummaryTable(container, config) {
@@ -73,7 +169,7 @@
       th.scope = "row";
       th.textContent = row.label;
       const td = document.createElement("td");
-      td.textContent = row.value;
+      renderValueCell(td, row);
       tr.appendChild(th);
       tr.appendChild(td);
       tbody.appendChild(tr);

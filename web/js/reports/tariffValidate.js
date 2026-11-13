@@ -195,7 +195,14 @@
         trv_hphc: migrated.profiles.trv_hphc || global.WattcycleSubscriptionMigrate.emptyCatalogProfile(),
         trv_tempo: migrated.profiles.trv_tempo || global.WattcycleSubscriptionMigrate.emptyCatalogProfile(),
       },
-      catalogMeta: migrated.catalogMeta || { fetchedAt: null, providerId: null },
+      catalogMeta: migrated.catalogMeta || {
+        fetchedAt: null,
+        providerId: null,
+        effectiveFrom: null,
+        minEffectiveFrom: null,
+        stale: false,
+        powerKva: null,
+      },
       tempoCalendar: migrated.tempoCalendar || {
         byDate: {},
         today: null,

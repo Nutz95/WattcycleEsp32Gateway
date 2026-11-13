@@ -60,7 +60,14 @@
         trv_hphc: emptyCatalogProfile(),
         trv_tempo: emptyCatalogProfile(),
       },
-      catalogMeta: { fetchedAt: null, providerId: null },
+      catalogMeta: {
+        fetchedAt: null,
+        providerId: null,
+        effectiveFrom: null,
+        minEffectiveFrom: null,
+        stale: false,
+        powerKva: null,
+      },
       tempoCalendar: {
         byDate: {},
         today: null,

@@ -6,10 +6,12 @@
 #include "EspNow/IEspNowCommandSender.h"
 #include "HttpApi/ShellyPlugsHttp.h"
 #include "HttpApi/ShellySmokeHttp.h"
+#include "HttpApi/TariffHttp.h"
 #include "Shelly/IShellyPlugHistoryStore.h"
 #include "Shelly/IShellyPlugHub.h"
 #include "Shelly/IShellySmokeHub.h"
 #include "Storage/IDailyHistoryStore.h"
+#include "Tariff/ITariffHub.h"
 #include "Telemetry/ITelemetryStore.h"
 #include "HttpApi/IWebGateway.h"
 
@@ -42,6 +44,8 @@ class EspWebGateway : public IWebGateway {
                       shelly::IShellyPlugHistoryStore* history = nullptr);
   /// Optional. When unset, smoke routes answer 404.
   void setShellySmoke(shelly::IShellySmokeHub& smoke);
+  /// Optional. When unset, tariff / Tempo routes answer 404.
+  void setTariffHub(tariff::ITariffHub& hub);
 
  private:
   void handleRoot();
@@ -76,8 +80,10 @@ class EspWebGateway : public IWebGateway {
   shelly::IShellyPlugHub* plugsHub_ = nullptr;
   shelly::IShellyPlugHistoryStore* plugsHistory_ = nullptr;
   shelly::IShellySmokeHub* smokeHub_ = nullptr;
+  tariff::ITariffHub* tariffHub_ = nullptr;
   std::unique_ptr<ShellyPlugsHttp> plugsHttp_;
   std::unique_ptr<ShellySmokeHttp> smokeHttp_;
+  std::unique_ptr<TariffHttp> tariffHttp_;
   char role_[24] = {};
   char hubStaMac_[18] = {};
   char bmsBridgeMac_[18] = {};

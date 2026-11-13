@@ -28,10 +28,13 @@
 #include "P4MicLevel.h"
 #include "P4ScreenSleep.h"
 #include "Display/P4ShellyBoardSync.h"
+#include "Display/P4TempoBoardSync.h"
 #include "P4ShellyConfigStore.h"
 #include "P4ShellyHistory.h"
 #include "P4ShellySmokeConfigStore.h"
 #include "P4ShellyUdp.h"
+#include "EspHttpJsonClient.h"
+#include "TariffHubService.h"
 #include "Shelly/ShellyPlugHub.h"
 #include "Shelly/ShellySmokeHub.h"
 #include "lvgl.h"
@@ -65,6 +68,8 @@ wattcycle::shelly::ShellyPlugHub shellyHub(&shellyConfig);
 wattcycle::shelly::ShellySmokeHub shellySmokeHub(&shellySmokeConfig);
 P4ShellyUdp shellyUdp(shellyHub, shellySmokeHub);
 P4ShellyHistory shellyHistory(shellyHub);
+EspHttpJsonClient tariffHttpClient;
+TariffHubService tariffHub(tariffHttpClient);
 wattcycle::web::EspWebGateway webGateway(store, authService, meterCommands, history);
 wattcycle::esp_sys::EspHealthSampler health;
 P4AuthTap authTap;
@@ -91,8 +96,10 @@ void paintBoard() {
   board.gateway.guestOn = guestAccess.enabled();
   display::fillPlugsFields(board.plugs, shellyHub, millis());
   display::fillSmokeFields(board.smoke, shellySmokeHub, millis());
+  display::fillTempoFields(board.tempo, tariffHub.tempo());
   overview.apply(board.overview);
   overview.applySmoke(board.smoke);
+  overview.applyTempo(board.tempo);
   overview.setLinks(board.gateway.wifiUp,
                     board.gateway.bmsUp || board.gateway.ecoUp || board.gateway.solarUp);
   detailPages.apply(board);
@@ -244,7 +251,7 @@ void setupPanel() {
   overview.mount(lv_scr_act(), "waiting for bridges");
   board = {};
   radio.begin(board, store);
-  ntpClock.begin();
+  ntpClock.begin("CET-1CEST,M3.5.0,M10.5.0/3");
   authService.begin();
   history.begin();
   guestAccess.begin();
@@ -262,6 +269,7 @@ void setupPanel() {
   webGateway.setMicGain(micLevel);
   webGateway.setShellyPlugs(shellyHub, &shellyHistory);
   webGateway.setShellySmoke(shellySmokeHub);
+  webGateway.setTariffHub(tariffHub);
   webGateway.setDeviceIdentity("p4_hub", "", P4_BMS_MAC, P4_SOLAR_MAC, P4_ECO_MAC);
   if (!webGateway.begin(6789)) {
     Serial.println("web fs failed");
@@ -313,6 +321,15 @@ void loopPanel() {
   }
   recordHistory();
   shellyHistory.append(epoch, nowMs);
+  {
+    const auto before = tariffHub.tempo();
+    tariffHub.loop(nowMs, static_cast<uint32_t>(epoch), board.gateway.wifiUp);
+    const auto after = tariffHub.tempo();
+    if (before.today != after.today || before.tomorrow != after.tomorrow ||
+        before.fetchedAtEpoch != after.fetchedAtEpoch) {
+      paintBoard();
+    }
+  }
   authTap.apply(authService.prompt().kind);
   noteWebIdentity();
   webGateway.loop();

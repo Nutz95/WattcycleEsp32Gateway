@@ -53,7 +53,7 @@
       d.el(
         "p",
         "hint",
-        "Synthèse de l’actif et du profil manuel. Enregistrer = IndexedDB navigateur. Catalogue / Tempo = sync hub (P1)."
+        "Synthèse de l’actif et du profil manuel. Enregistrer = IndexedDB. Catalogue / Tempo = Sync hub (Providers)."
       )
     );
     const summaryHost = d.el("div", "tariff-summary");
@@ -87,6 +87,23 @@
     root.appendChild(man);
   }
 
+  function resyncCatalogIfPowerMismatch() {
+    const cfg = ensureDraft();
+    const metaKva = cfg.catalogMeta && Number(cfg.catalogMeta.powerKva);
+    if (!metaKva || metaKva === Number(cfg.powerKva)) {
+      return;
+    }
+    global.WattcycleTariffHubSync.pullCatalog(cfg)
+      .then(function (next) {
+        draft = cloneConfig(next);
+        paint();
+        emit();
+      })
+      .catch(function () {
+        // Leave mismatch visible in summary until Sync hub succeeds.
+      });
+  }
+
   function mount(container, config, changeHandler) {
     root = container;
     draft = cloneConfig(
@@ -96,6 +113,7 @@
     );
     onChange = changeHandler;
     paint();
+    resyncCatalogIfPowerMismatch();
   }
 
   function getDraft() {

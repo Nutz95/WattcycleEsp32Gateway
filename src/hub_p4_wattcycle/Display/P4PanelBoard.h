@@ -11,6 +11,7 @@
 #include "Display/P4PlugsFields.h"
 #include "Display/P4SmokeFields.h"
 #include "Display/P4SolarFields.h"
+#include "Display/P4TempoFields.h"
 #include "Display/P4TempsFields.h"
 #include "Display/P4WattcycleFields.h"
 
@@ -29,6 +30,7 @@ struct P4PanelBoard {
   P4EspFields esp;
   P4PlugsFields plugs;
   P4SmokeFields smoke;
+  P4TempoFields tempo;
 };
 
 }  // namespace wattcycle::display

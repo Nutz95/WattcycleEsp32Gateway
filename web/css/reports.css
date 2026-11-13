@@ -107,6 +107,12 @@
   padding: 0.4rem 0.55rem;
   max-width: 22rem;
 }
+.tariff-provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
 .tariff-provider-row {
   background: rgba(0, 0, 0, 0.18);
   border: 1px solid rgba(255, 255, 255, 0.08);

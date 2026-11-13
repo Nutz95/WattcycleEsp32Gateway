@@ -23,6 +23,7 @@
     return md >= from || md <= to;
   }
 
+  /// Window-table matcher only. Tempo / catalog dispatch goes through resolveBand.
   function bandAt(config, epochMs) {
     const date = new Date(epochMs);
     const ymd =
@@ -54,6 +55,21 @@
       }
     }
     return null;
+  }
+
+  function resolveBand(config, epochMs) {
+    if (config && config.meta && config.meta.mode === "tempo" && config.subscription) {
+      const priced = global.WattcycleTariffPriceAt.priceAt(
+        "trv_tempo",
+        config.subscription,
+        epochMs
+      );
+      if (!priced || priced.incomplete) {
+        return null;
+      }
+      return { name: priced.band, euroPerKwh: priced.euroPerKwh };
+    }
+    return bandAt(config, epochMs);
   }
 
   function emptyBuckets() {
@@ -106,7 +122,7 @@
       const p = Number(prev[powerKey]);
       if (!Number.isFinite(p) || p <= 0) continue;
       const wh = p * dtH;
-      const band = bandAt(config, prev.t);
+      const band = resolveBand(config, prev.t);
       const name = band ? band.name : "unpriced";
       if (!byBand[name]) byBand[name] = { wh: 0, rate: band ? Number(band.euroPerKwh) : 0 };
       byBand[name].wh += wh;
@@ -149,7 +165,7 @@
     // No usable power samples: bill whole meter Wh on the band at mid-span (or unpriced).
     const mid =
       points.length > 0 ? points[Math.floor(points.length / 2)].t : Date.now();
-    const band = bandAt(config, mid);
+    const band = resolveBand(config, mid);
     const name = band ? band.name : "unpriced";
     allocated[name] = {
       wh: target,

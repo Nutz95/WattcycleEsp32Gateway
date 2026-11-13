@@ -118,6 +118,12 @@ Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyUdp.cpp") (J
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyUdp.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyHistory.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyHistory.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EspHttpJsonClient.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EspHttpJsonClient.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EspHttpJsonRead.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EspHttpJsonRead.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\TariffHubService.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\TariffHubService.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\Display\P4ShellyBoardSync.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\Display\P4ShellyBoardSync.h") (Join-Path $Stage "src\Display")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4MicLevel.cpp") (Join-Path $Stage "src")
@@ -168,6 +174,19 @@ $HubSources = @(
     "src\hub_common\HttpApi\ShellyPlugsHttp.cpp",
     "src\hub_common\HttpApi\ShellySmokeHttp.cpp",
     "src\hub_common\HttpApi\ShellyHttpSupport.cpp",
+    "src\hub_common\HttpApi\TariffHttp.cpp",
+    "src\hub_common\Tariff\TempoColorCodec.cpp",
+    "src\hub_common\Tariff\CalendrierTempoParser.cpp",
+    "src\hub_common\Tariff\CalendrierHpHcParse.cpp",
+    "src\hub_common\Tariff\ApiCouleurTempoParser.cpp",
+    "src\hub_common\Tariff\OpenDpeTrvParser.cpp",
+    "src\hub_common\Tariff\OpenDpeBlockLocate.cpp",
+    "src\hub_common\Tariff\OpenDpeHpHcFields.cpp",
+    "src\hub_common\Tariff\OpenDpeOptionParse.cpp",
+    "src\hub_common\Tariff\TariffCatalogMerge.cpp",
+    "src\hub_common\Tariff\TariffEffectiveDate.cpp",
+    "src\hub_common\Tariff\TrvBleuOfficialRates.cpp",
+    "src\hub_common\Tariff\HttpsUrl.cpp",
     "src\hub_common\Storage\HistoryCatalog.cpp",
     "src\hub_common\Storage\HistoryDayFile.cpp",
     "src\hub_common\Storage\HistorySampleFill.cpp",
@@ -193,7 +212,13 @@ foreach ($rel in $HubSources) {
     Copy-IfChanged (Join-Path $Repo $rel) (Join-Path $Stage "src")
 }
 # Drop renamed/removed hub TUs left from a previous stage keep.
-Remove-Item -Force (Join-Path $Stage "src\EspWebGatewayPlugs.cpp") -ErrorAction SilentlyContinue
+@(
+    "EspWebGatewayPlugs.cpp",
+    "HttpJsonResponse.cpp",
+    "HttpJsonResponse.h"
+) | ForEach-Object {
+    Remove-Item -Force (Join-Path $Stage "src\$_") -ErrorAction SilentlyContinue
+}
 
 function ConvertTo-CStringLiteral([string]$Value) {
     if ($null -eq $Value) { return "" }

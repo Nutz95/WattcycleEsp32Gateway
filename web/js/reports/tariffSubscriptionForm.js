@@ -72,12 +72,34 @@
       if (value === cfg.powerKva) opt.selected = true;
       kva.appendChild(opt);
     });
+    const kvaStatus = d.el("p", "hint", "");
     kva.addEventListener("change", function () {
       api.draft.powerKva = Number(kva.value);
       api.emit();
-      api.refreshSummary();
+      kvaStatus.textContent = "Mise à jour catalogue " + api.draft.powerKva + " kVA…";
+      global.WattcycleTariffHubSync.pullCatalog(api.draft)
+        .then(function (next) {
+          Object.keys(next).forEach(function (key) {
+            api.draft[key] = next[key];
+          });
+          kvaStatus.textContent =
+            "Catalogue " +
+            api.draft.powerKva +
+            " kVA · abo Base " +
+            ((next.profiles.trv_base && next.profiles.trv_base.feePerMonth) || "—") +
+            " €/mois";
+          api.emit();
+          api.repaint();
+          api.refreshSummary();
+        })
+        .catch(function (err) {
+          kvaStatus.textContent =
+            "Échec maj catalogue: " + (err && err.message ? err.message : String(err));
+          api.refreshSummary();
+        });
     });
     body.appendChild(d.labeledInput("Puissance souscrite", kva));
+    body.appendChild(kvaStatus);
 
     const fee = document.createElement("input");
     fee.type = "checkbox";

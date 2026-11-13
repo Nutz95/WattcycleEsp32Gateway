@@ -7,6 +7,8 @@
 #include "Display/P4OverviewStyle.h"
 #include "Display/P4SmokeFields.h"
 #include "Display/P4SmokeOverviewCard.h"
+#include "Display/P4TempoFields.h"
+#include "Display/P4TempoOverviewCard.h"
 
 namespace wattcycle::display {
 
@@ -19,6 +21,8 @@ class P4OverviewView : public IHubPageNavigator {
   void apply(const P4OverviewFlow& flow);
   /// Refresh the Smoke card LED and status from authorized detectors.
   void applySmoke(const P4SmokeFields& smoke);
+  /// Refresh the Tempo today / tomorrow chip.
+  void applyTempo(const P4TempoFields& tempo);
   /// Paint Wi-Fi and the ESP link. Both stay down until those radios exist here.
   void setLinks(bool wifiUp, bool espUp);
   /// Color the SD icon from free space. A missing card is red with a mark.
@@ -82,6 +86,7 @@ class P4OverviewView : public IHubPageNavigator {
   lv_obj_t* solarCard_ = nullptr;
   lv_obj_t* solarWatts_ = nullptr;
   P4SmokeOverviewCard smokeCard_;
+  P4TempoOverviewCard tempoCard_;
   lv_obj_t* packEdge_ = nullptr;
   lv_obj_t* solarEdge_ = nullptr;
   lv_obj_t* bypassIn_ = nullptr;

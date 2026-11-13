@@ -42,6 +42,10 @@ void EspWebGateway::setShellySmoke(shelly::IShellySmokeHub& smoke) {
   smokeHub_ = &smoke;
 }
 
+void EspWebGateway::setTariffHub(tariff::ITariffHub& hub) {
+  tariffHub_ = &hub;
+}
+
 void EspWebGateway::handleGuest() {
   if (server_->method() == HTTP_GET) {
     char token[auth::kSessionTokenHexLen + 1] = {};

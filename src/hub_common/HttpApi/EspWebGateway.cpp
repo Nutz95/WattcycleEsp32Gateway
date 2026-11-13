@@ -1,11 +1,11 @@
 #include "HttpApi/EspWebGateway.h"
 
 #include "Auth/CredentialPolicy.h"
-#include "Telemetry/BinaryTelemetryCodec.h"
 #include "HttpApi/HttpReadDecision.h"
+#include "HttpApi/JsonField.h"
+#include "Telemetry/BinaryTelemetryCodec.h"
 #include "Telemetry/GuestTelemetryView.h"
 #include "Util/SafeCopy.h"
-#include "HttpApi/JsonField.h"
 
 #include <FS.h>
 #include <LittleFS.h>
@@ -97,15 +97,21 @@ bool EspWebGateway::begin(uint16_t port) {
   server_->on("/api/guest", HTTP_ANY, [this]() { handleGuest(); });
   server_->on("/api/mic-gain", HTTP_ANY, [this]() { handleMicGain(); });
   if (plugsHub_ != nullptr) {
-    plugsHttp_ = std::unique_ptr<ShellyPlugsHttp>(new ShellyPlugsHttp(*server_, authSessions_));
+    plugsHttp_.reset(new ShellyPlugsHttp(*server_, authSessions_));
     plugsHttp_->setHub(plugsHub_);
     plugsHttp_->setHistory(plugsHistory_);
     plugsHttp_->registerRoutes();
   }
   if (smokeHub_ != nullptr) {
-    smokeHttp_ = std::unique_ptr<ShellySmokeHttp>(new ShellySmokeHttp(*server_, authSessions_));
+    smokeHttp_.reset(new ShellySmokeHttp(*server_, authSessions_));
     smokeHttp_->setHub(smokeHub_);
     smokeHttp_->registerRoutes();
+  }
+  if (tariffHub_ != nullptr) {
+    tariffHttp_.reset(new TariffHttp(*server_, authSessions_));
+    tariffHttp_->setHub(tariffHub_);
+    tariffHttp_->setGuestAccess(guest_);
+    tariffHttp_->registerRoutes();
   }
   server_->onNotFound([this]() { handleNotFound(); });
   server_->begin();
@@ -116,7 +122,6 @@ bool EspWebGateway::begin(uint16_t port) {
 void EspWebGateway::loop() {
   if (started_ && server_) server_->handleClient();
 }
-
 void EspWebGateway::collectSessionToken(char* out, size_t capacity) const {
   out[0] = '\0';
   if (!server_->hasHeader("Cookie")) {

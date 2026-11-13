@@ -120,6 +120,9 @@
       window.WattcycleViews.overview(data);
       if (window.WattcycleSmoke) {
         window.WattcycleSmoke.refreshOverview();
+        if (window.WattcycleTempoOverview) {
+          window.WattcycleTempoOverview.refreshOverview();
+        }
       }
       window.WattcycleViews.dashboard(data);
       window.WattcycleViews.solar(data, solarHistory);

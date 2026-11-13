@@ -263,6 +263,14 @@
 
   async function loadTariffsIntoUi() {
     tariffConfig = await global.WattcycleTariffStore.load();
+    if (global.WattcycleTariffHubSync) {
+      try {
+        const synced = await global.WattcycleTariffHubSync.pullFromHub(tariffConfig);
+        tariffConfig = await global.WattcycleTariffStore.saveValidated(synced);
+      } catch (err) {
+        // Hub offline / unsigned — keep IndexedDB draft.
+      }
+    }
     const editorRoot = document.getElementById("reportsTariffEditor");
     if (editorRoot && global.WattcycleTariffEditor) {
       global.WattcycleTariffEditor.mount(editorRoot, tariffConfig, function (draft) {
