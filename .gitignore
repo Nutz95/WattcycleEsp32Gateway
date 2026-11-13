@@ -85,6 +85,8 @@ data/
 
 # Local plans (not part of the repo)
 docs/local/
+Plans/
+plans/
 
 # CursorCodingSkills local deploy (junctions / copies — re-run deploy.ps1)
 .cursor/
