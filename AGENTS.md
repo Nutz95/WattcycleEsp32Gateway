@@ -106,6 +106,7 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 ## Learned User Preferences
 
 - P4 panel bottom menu order: Overview first, Camera second, then domain pages (Plugs/Smoke/…), Account last; keep Link outside the scrolling menu.
+- Web hub menu: Reports sits just before Account; guest can enable a Reports tab bit (`kTabReports`) independently of History.
 - Shelly smoke authorize/config UX should mirror plugs but stay a separate smoke-detector domain stack — do not fold smoke into plugs.
 - After meaningful P4/web work, run thermo-nuclear code-quality review and prefer atomic commits.
 - Prefer `dd/mm/yyyy` dates in P4 web UI and keep UTF-8 so symbols like `°` render cleanly (no mojibake separators).

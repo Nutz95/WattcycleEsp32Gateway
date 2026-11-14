@@ -100,6 +100,7 @@ bool EspWebGateway::begin(uint16_t port) {
     plugsHttp_.reset(new ShellyPlugsHttp(*server_, authSessions_));
     plugsHttp_->setHub(plugsHub_);
     plugsHttp_->setHistory(plugsHistory_);
+    plugsHttp_->setGuestAccess(guest_);
     plugsHttp_->registerRoutes();
   }
   if (smokeHub_ != nullptr) {

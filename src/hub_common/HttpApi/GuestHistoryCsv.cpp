@@ -10,29 +10,36 @@ namespace {
 
 /// Guest tab bits that may see this column. `kAlways` keeps the field for every guest.
 constexpr uint32_t kAlways = 0xffffffffu;
+/// Reports guests need pack/solar/eco energy columns for flow costing without other tabs.
+constexpr uint32_t kReports = auth::IGuestAccess::kTabReports;
+constexpr uint32_t kPack = auth::IGuestAccess::kTabWattcycle | kReports;
+constexpr uint32_t kSolar = auth::IGuestAccess::kTabSolar | kReports;
+constexpr uint32_t kEco = auth::IGuestAccess::kTabEcoFlow | kReports;
+constexpr uint32_t kTemps =
+    auth::IGuestAccess::kTabWattcycle | auth::IGuestAccess::kTabTemperatures;
 
 constexpr uint32_t kGuestTabsByColumn[static_cast<size_t>(storage::HistoryCsvColumn::Count)] = {
-    kAlways,                                                          // Epoch
-    auth::IGuestAccess::kTabWattcycle,                                // Soc
-    auth::IGuestAccess::kTabWattcycle,                                // PackV
-    auth::IGuestAccess::kTabWattcycle,                                // PackA
-    auth::IGuestAccess::kTabWattcycle,                                // PackW
-    auth::IGuestAccess::kTabSolar,                                    // SolarV
-    auth::IGuestAccess::kTabSolar,                                    // SolarA
-    auth::IGuestAccess::kTabSolar,                                    // SolarW
-    auth::IGuestAccess::kTabWattcycle,                                // PackOk
-    auth::IGuestAccess::kTabSolar,                                    // SolarOk
-    auth::IGuestAccess::kTabWattcycle,                                // PackAh
-    auth::IGuestAccess::kTabWattcycle | auth::IGuestAccess::kTabTemperatures,  // MosC
-    auth::IGuestAccess::kTabWattcycle | auth::IGuestAccess::kTabTemperatures,  // PcbC
-    auth::IGuestAccess::kTabSolar,                                    // SolarWh
-    auth::IGuestAccess::kTabSolar,                                    // SolarAh
-    auth::IGuestAccess::kTabEcoFlow,                                  // EcoOk
-    auth::IGuestAccess::kTabEcoFlow,                                  // EcoSoc
-    auth::IGuestAccess::kTabEcoFlow,                                  // EcoAcOut
-    auth::IGuestAccess::kTabEcoFlow,                                  // EcoAcIn
-    auth::IGuestAccess::kTabEcoFlow,                                  // EcoDc
-    auth::IGuestAccess::kTabEcoFlow,                                  // EcoUsb
+    kAlways,  // Epoch
+    kPack,    // Soc
+    kPack,    // PackV
+    kPack,    // PackA
+    kPack,    // PackW
+    kSolar,   // SolarV
+    kSolar,   // SolarA
+    kSolar,   // SolarW
+    kPack,    // PackOk
+    kSolar,   // SolarOk
+    kPack,    // PackAh
+    kTemps,   // MosC
+    kTemps,   // PcbC
+    kSolar,   // SolarWh
+    kSolar,   // SolarAh
+    kEco,     // EcoOk
+    kEco,     // EcoSoc
+    kEco,     // EcoAcOut
+    kEco,     // EcoAcIn
+    kEco,     // EcoDc
+    kEco,     // EcoUsb
 };
 
 bool keepHistoryColumn(uint32_t mask, int index) {

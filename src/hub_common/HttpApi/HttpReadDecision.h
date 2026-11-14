@@ -17,6 +17,16 @@ struct HttpReadDecision {
   bool allowed() const { return signedIn || guest; }
   /// Signed-in callers pass every tab. A guest passes only bits saved in the mask.
   bool allows(uint32_t bit) const { return signedIn || (guest && (mask & bit) != 0); }
+  /// Reports tab (costing / calendar / plug day CSV).
+  bool allowsReportsRead() const { return allows(auth::IGuestAccess::kTabReports); }
+  /// Pack history listing or day CSV for History or Reports guests.
+  bool allowsHistoryOrReports() const {
+    return allows(auth::IGuestAccess::kTabHistory) || allowsReportsRead();
+  }
+  /// Overview Tempo chips or Reports costing.
+  bool allowsTempoChipRead() const {
+    return allows(auth::IGuestAccess::kTabOverview) || allowsReportsRead();
+  }
 };
 
 /// Session cookie wins. Otherwise an enabled guest receives the saved tab mask.

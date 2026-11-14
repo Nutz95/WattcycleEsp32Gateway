@@ -164,7 +164,7 @@ size_t appendDays(char* json, size_t cap, size_t pos, const char days[][11], siz
 void EspWebGateway::handleHistoryDays() {
   char token[auth::kSessionTokenHexLen + 1] = {};
   collectSessionToken(token, sizeof(token));
-  if (!decideHttpRead(guest_, authSessions_, token).allows(auth::IGuestAccess::kTabHistory)) {
+  if (!decideHttpRead(guest_, authSessions_, token).allowsHistoryOrReports()) {
     sendJson(401, "{\"error\":\"unauthorized\"}");
     return;
   }
@@ -207,7 +207,7 @@ void EspWebGateway::handleHistoryDay() {
   char token[auth::kSessionTokenHexLen + 1] = {};
   collectSessionToken(token, sizeof(token));
   const HttpReadDecision access = decideHttpRead(guest_, authSessions_, token);
-  if (!access.allows(auth::IGuestAccess::kTabHistory)) {
+  if (!access.allowsHistoryOrReports()) {
     sendJson(401, "{\"error\":\"unauthorized\"}");
     return;
   }

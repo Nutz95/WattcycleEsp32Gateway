@@ -26,6 +26,12 @@ bool copyPlain(WebServer& server, char* body, size_t capacity) {
 
 void EspWebGateway::setGuestAccess(auth::IGuestAccess& guest) {
   guest_ = &guest;
+  if (plugsHttp_ != nullptr) {
+    plugsHttp_->setGuestAccess(guest_);
+  }
+  if (tariffHttp_ != nullptr) {
+    tariffHttp_->setGuestAccess(guest_);
+  }
 }
 
 void EspWebGateway::setMicGain(audio::IMicGain& gain) {

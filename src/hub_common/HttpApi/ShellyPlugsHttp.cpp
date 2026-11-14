@@ -1,6 +1,8 @@
 #include "HttpApi/ShellyPlugsHttp.h"
 
+#include "Auth/AuthTypes.h"
 #include "HttpApi/GzipDayBody.h"
+#include "HttpApi/HttpReadDecision.h"
 #include "HttpApi/JsonField.h"
 #include "HttpApi/ShellyHttpSupport.h"
 #include "Shelly/ShellyPlugLimits.h"
@@ -78,6 +80,10 @@ void ShellyPlugsHttp::setHub(shelly::IShellyPlugHub* plugs) {
 
 void ShellyPlugsHttp::setHistory(shelly::IShellyPlugHistoryStore* history) {
   history_ = history;
+}
+
+void ShellyPlugsHttp::setGuestAccess(auth::IGuestAccess* guest) {
+  guest_ = guest;
 }
 
 void ShellyPlugsHttp::handleGet() {
@@ -231,7 +237,11 @@ void ShellyPlugsHttp::handleRevoke() {
 }
 
 void ShellyPlugsHttp::handleHistoryDay() {
-  if (!ShellyHttpSupport::requireAuth(server_, sessions_)) {
+  char token[auth::kSessionTokenHexLen + 1] = {};
+  ShellyHttpSupport::collectSessionToken(server_, token, sizeof(token));
+  const HttpReadDecision access = decideHttpRead(guest_, sessions_, token);
+  if (!access.allowsReportsRead()) {
+    ShellyHttpSupport::sendJson(server_, 401, "{\"error\":\"unauthorized\"}");
     return;
   }
   if (history_ == nullptr) {

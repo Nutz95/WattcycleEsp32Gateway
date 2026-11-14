@@ -156,7 +156,7 @@
         tab.hidden = false;
         return;
       }
-      if (name === "camera" || name === "reports" || name === "plugs" || name === "smoke") {
+      if (name === "camera" || name === "plugs" || name === "smoke") {
         tab.hidden = true;
         return;
       }

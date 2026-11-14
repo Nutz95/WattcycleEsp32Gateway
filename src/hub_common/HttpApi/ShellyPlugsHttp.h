@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Auth/IAuthSessionService.h"
+#include "Auth/IGuestAccess.h"
 #include "Shelly/IShellyPlugHistoryStore.h"
 #include "Shelly/IShellyPlugHub.h"
 
@@ -15,6 +16,7 @@ class ShellyPlugsHttp {
 
   void setHub(shelly::IShellyPlugHub* plugs);
   void setHistory(shelly::IShellyPlugHistoryStore* history);
+  void setGuestAccess(auth::IGuestAccess* guest);
   void registerRoutes();
 
  private:
@@ -27,6 +29,7 @@ class ShellyPlugsHttp {
 
   WebServer& server_;
   auth::IAuthSessionService& sessions_;
+  auth::IGuestAccess* guest_ = nullptr;
   shelly::IShellyPlugHub* plugs_ = nullptr;
   shelly::IShellyPlugHistoryStore* history_ = nullptr;
 };
