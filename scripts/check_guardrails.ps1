@@ -101,4 +101,10 @@ $domainLeakRules = @(
   -CommentAllHeadersPathRegex '[\\/]bridge_ecoflow_delta3[\\/]' `
   -DomainLeakRules $domainLeakRules
 
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
+Write-Host "==> JS web guardrails (function/file size)" -ForegroundColor Cyan
+node (Join-Path $PSScriptRoot "check_js_guardrails.mjs")
 exit $LASTEXITCODE

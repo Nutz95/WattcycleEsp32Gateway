@@ -1,0 +1,16 @@
+{
+  "maxFunctionBodyLines": 60,
+  "maxFileLines": 500,
+  "forbidNestedFunctionDeclarations": true,
+  "_comment": "Frozen debt only. check_js_guardrails.mjs ratchets max 8 entries / sum caps 664 — shrink then delete keys.",
+  "functions": {
+    "app.js::refresh": 82,
+    "views/dashboard.js::renderDashboard": 67,
+    "views/ecoflow.js::renderEcoflow": 110,
+    "views/esp.js::renderEsp": 74,
+    "views/gateway.js::renderGateway": 92,
+    "views/history.js::bind": 70,
+    "views/systemFlow.js::renderOverview": 94,
+    "views/wattcycle.js::renderWattcycle": 75
+  }
+}

@@ -15,6 +15,12 @@ if ($LASTEXITCODE -ne 0) {
   exit $LASTEXITCODE
 }
 
+Write-Host "==> Web JS unit tests (node --test)" -ForegroundColor Cyan
+node --test (Join-Path $repoRoot "web\js\reports\*.test.mjs")
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
 Write-Host "==> Unit tests (native - hub parsers/auth/codec)" -ForegroundColor Cyan
 # pio test has no -j; SCons still uses CPU count for compiles inside each test binary.
 pio test -e native
