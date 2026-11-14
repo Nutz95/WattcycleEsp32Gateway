@@ -2,6 +2,7 @@
 #include "Config/AppConfig.h"
 #include "Config/TimingConstants.h"
 #include "Display/TtgoStatusDisplay.h"
+#include "Esp/EspBoardReboot.h"
 #include "EspNow/EspNowTelemetryPublisher.h"
 #include "Meter/Spp/AtorchSppClient.h"
 #include "Telemetry/InMemoryTelemetryStore.h"
@@ -50,9 +51,10 @@ void setup() {
   static xt369p::telemetry::InMemoryTelemetryStore telemetryStore;
   static xt369p::espnow_tx::EspNowTelemetryPublisher espNowPublisher;
   static xt369p::display::TtgoStatusDisplay statusDisplay;
+  static xt369p::esp_board::EspBoardReboot boardReboot;
 
   static xt369p::composition::GatewayApplication application(
-      config, sppClient, telemetryStore, espNowPublisher, statusDisplay);
+      config, sppClient, telemetryStore, espNowPublisher, statusDisplay, boardReboot);
   gApplication = &application;
 
   if (!application.begin()) {

@@ -1,6 +1,8 @@
 #include "Meter/Spp/AtorchSppClient.h"
 
 #include "Meter/Protocol/AtorchCommands.h"
+#include "Meter/Spp/AtorchSppHardReset.h"
+#include "Meter/Spp/SppRecyclePolicy.h"
 #include "Util/SafeCopy.h"
 
 #include <cstdio>
@@ -11,6 +13,7 @@
 #include <BTAddress.h>
 #include <BTAdvertisedDevice.h>
 #include <BTScan.h>
+#include <esp_bt.h>
 
 namespace xt369p::meter {
 
@@ -32,18 +35,33 @@ bool AtorchSppClient::parseBtAddress(const char* text, uint8_t out[6]) {
 }
 
 bool AtorchSppClient::looksLikeBogusAddress(const uint8_t addr[6]) {
-  // Windows sometimes exposes truncated / placeholder IDs like 00:00:00:03:12:AE.
   return addr[0] == 0 && addr[1] == 0 && addr[2] == 0;
 }
 
-bool AtorchSppClient::recycleRadio() {
-  Serial.println("SPP recycling controller");
+void AtorchSppClient::applyClassicTxPower() {
+  esp_bredr_tx_power_set(ESP_PWR_LVL_N0, ESP_PWR_LVL_P9);
+}
+
+void AtorchSppClient::stopSerialBt() {
   serialBt_.disconnect();
   serialBt_.end();
   started_ = false;
   connected_ = false;
+}
+
+bool AtorchSppClient::recycleRadio() {
+  const SppRecycleKind kind = SppRecyclePolicy::kindForFailStreak(connectFailStreak_);
+  if (kind == SppRecycleKind::Hard) {
+    Serial.printf("SPP recycle HARD (fail streak %u)\n",
+                  static_cast<unsigned>(connectFailStreak_));
+    stopSerialBt();
+    AtorchSppHardReset::deinitController();
+  } else {
+    Serial.println("SPP recycle soft (end/begin)");
+    stopSerialBt();
+    delay(350);
+  }
   needsRecycle_ = false;
-  delay(300);
   const bool started = beginAsMaster("XT369P_GW");
   if (!started) {
     needsRecycle_ = true;
@@ -61,6 +79,7 @@ bool AtorchSppClient::beginAsMaster(const char* localName) {
     return false;
   }
   started_ = true;
+  applyClassicTxPower();
   util::copyCString(lastError_, sizeof(lastError_), "");
   return true;
 }
@@ -68,23 +87,24 @@ bool AtorchSppClient::beginAsMaster(const char* localName) {
 template <typename Attempt>
 bool AtorchSppClient::connectReliable(Attempt attempt, const char* failToken) {
   if (needsRecycle_ && !recycleRadio()) {
+    ++connectFailStreak_;
+    util::copyCString(lastError_, sizeof(lastError_), "spp_recycle_failed");
     return false;
   }
   if (!started_ && !beginAsMaster("XT369P_GW")) {
+    ++connectFailStreak_;
     return false;
   }
-  bool linked = attempt();
-  if (!linked) {
+  // One connect attempt per poller tick. Escalate soft→hard across ticks via streak.
+  if (!attempt()) {
     needsRecycle_ = true;
-    linked = recycleRadio() && attempt();
-  }
-  if (!linked) {
-    needsRecycle_ = true;
+    ++connectFailStreak_;
     connected_ = false;
     util::copyCString(lastError_, sizeof(lastError_), failToken);
     return false;
   }
   needsRecycle_ = false;
+  connectFailStreak_ = 0;
   connected_ = true;
   parser_.reset();
   util::copyCString(lastError_, sizeof(lastError_), "");
@@ -121,7 +141,8 @@ bool AtorchSppClient::connectAddress(const char* btAddress) {
 bool AtorchSppClient::connectName(const char* remoteName) {
   const char* name = (remoteName && remoteName[0]) ? remoteName : "XT369P_SPP";
   Serial.printf("SPP connect by name '%s' (inquiry)\n", name);
-  const bool ok = connectReliable([&]() { return serialBt_.connect(String(name)); }, "spp_connect_name_failed");
+  const bool ok =
+      connectReliable([&]() { return serialBt_.connect(String(name)); }, "spp_connect_name_failed");
   if (ok) {
     util::copyCString(peerAddress_, sizeof(peerAddress_), name);
   }
@@ -130,9 +151,11 @@ bool AtorchSppClient::connectName(const char* remoteName) {
 
 bool AtorchSppClient::discoverAndConnect(const char* remoteName, uint32_t timeoutMs) {
   if (needsRecycle_ && !recycleRadio()) {
+    ++connectFailStreak_;
     return false;
   }
   if (!started_ && !beginAsMaster("XT369P_GW")) {
+    ++connectFailStreak_;
     return false;
   }
   const char* name = (remoteName && remoteName[0]) ? remoteName : "XT369P_SPP";
@@ -143,6 +166,8 @@ bool AtorchSppClient::discoverAndConnect(const char* remoteName, uint32_t timeou
   if (results == nullptr) {
     util::copyCString(lastError_, sizeof(lastError_), "bt_discover_failed");
     connected_ = false;
+    needsRecycle_ = true;
+    ++connectFailStreak_;
     return false;
   }
 
@@ -165,6 +190,7 @@ bool AtorchSppClient::discoverAndConnect(const char* remoteName, uint32_t timeou
   if (matchIndex < 0) {
     util::copyCString(lastError_, sizeof(lastError_), "spp_name_not_found");
     connected_ = false;
+    ++connectFailStreak_;
     return false;
   }
 
@@ -172,8 +198,6 @@ bool AtorchSppClient::discoverAndConnect(const char* remoteName, uint32_t timeou
   const BTAddress address = match->getAddress();
   util::copyCString(peerAddress_, sizeof(peerAddress_), address.toString().c_str());
   Serial.printf("SPP connecting to discovered %s (%s)\n", peerAddress_, name);
-  // Connect by address only — connect(String name) triggers another inquiry and
-  // often fails on weak USB hubs right after a long discover().
   return connectReliable([&]() { return serialBt_.connect(address); }, "spp_connect_failed");
 }
 

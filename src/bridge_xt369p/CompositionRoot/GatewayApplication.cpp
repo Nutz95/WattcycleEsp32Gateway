@@ -10,10 +10,11 @@ GatewayApplication::GatewayApplication(const config::AppConfig& appConfig,
                                        meter::ISppMeterClient& sppClient,
                                        telemetry::ITelemetryStore& telemetryStore,
                                        espnow_tx::IEspNowTelemetryPublisher& espNowPublisher,
-                                       display::IStatusDisplay& statusDisplay)
+                                       display::IStatusDisplay& statusDisplay,
+                                       esp_board::IBoardReboot& reboot)
     : appConfig_(appConfig),
       telemetryStore_(telemetryStore),
-      telemetryPoller_(sppClient, telemetryStore, appConfig),
+      telemetryPoller_(sppClient, telemetryStore, appConfig, reboot),
       espNowPublisher_(espNowPublisher),
       statusDisplay_(statusDisplay) {}
 

@@ -21,6 +21,9 @@
 #ifndef SPP_RECONNECT_INTERVAL_MS
 #define SPP_RECONNECT_INTERVAL_MS 5000
 #endif
+#ifndef SPP_STALE_REBOOT_MS
+#define SPP_STALE_REBOOT_MS 10800000
+#endif
 
 namespace xt369p::config {
 
@@ -34,6 +37,7 @@ AppConfig AppConfigFactory::fromBuildFlags() {
   config.espNowChannel =
       (channel >= 1 && channel <= 13) ? static_cast<uint8_t>(channel) : static_cast<uint8_t>(0);
   config.sppReconnectIntervalMs = static_cast<uint32_t>(SPP_RECONNECT_INTERVAL_MS);
+  config.sppStaleRebootMs = static_cast<uint32_t>(SPP_STALE_REBOOT_MS);
   return config;
 }
 

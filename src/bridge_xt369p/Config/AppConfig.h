@@ -18,6 +18,8 @@ struct AppConfig {
   uint8_t espNowChannel = 0;
   uint32_t sppReconnectIntervalMs = 5000;
   uint32_t sppConnectTimeoutMs = 20000;
+  /// Reboot after continuous SPP offline this long (0 = disable). Default 3 h.
+  uint32_t sppStaleRebootMs = 3u * 60u * 60u * 1000u;
 };
 
 class AppConfigFactory {

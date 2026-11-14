@@ -4,6 +4,7 @@
 #include "Display/ButtonNavigator.h"
 #include "Display/IStatusDisplay.h"
 #include "Esp/EspHealthSampler.h"
+#include "Esp/IBoardReboot.h"
 #include "EspNow/IEspNowTelemetryPublisher.h"
 #include "Meter/Spp/ISppMeterClient.h"
 #include "Telemetry/ITelemetryStore.h"
@@ -19,7 +20,7 @@ class GatewayApplication {
   GatewayApplication(const config::AppConfig& appConfig, meter::ISppMeterClient& sppClient,
                      telemetry::ITelemetryStore& telemetryStore,
                      espnow_tx::IEspNowTelemetryPublisher& espNowPublisher,
-                     display::IStatusDisplay& statusDisplay);
+                     display::IStatusDisplay& statusDisplay, esp_board::IBoardReboot& reboot);
 
   bool begin();
   void loop();
