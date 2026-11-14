@@ -138,19 +138,38 @@
     }
   }
 
+  function flushSignedSegment(ctx, segment, activeSign) {
+    drawPolyline(
+      ctx.graphics,
+      segment,
+      ctx.tMin,
+      ctx.span,
+      ctx.vMin,
+      ctx.vMax,
+      ctx.box,
+      activeSign < 0 ? ctx.negColor : ctx.posColor
+    );
+  }
+
   function drawSignedPolyline(graphics, points, tMin, span, vMin, vMax, box, posColor, negColor) {
     if (!points.length) return;
+    const ctx = {
+      graphics: graphics,
+      tMin: tMin,
+      span: span,
+      vMin: vMin,
+      vMax: vMax,
+      box: box,
+      posColor: posColor,
+      negColor: negColor,
+    };
     let segment = [points[0]];
     let activeSign = signOf(points[0].v) || 1;
-    function flush() {
-      drawPolyline(graphics, segment, tMin, span, vMin, vMax, box,
-        activeSign < 0 ? negColor : posColor);
-    }
     for (let i = 1; i < points.length; i += 1) {
       const point = points[i];
       const prev = points[i - 1];
-      if ((point.t - prev.t) > GAP_BREAK_MS) {
-        flush();
+      if (point.t - prev.t > GAP_BREAK_MS) {
+        flushSignedSegment(ctx, segment, activeSign);
         segment = [point];
         activeSign = signOf(point.v) || 1;
         continue;
@@ -161,14 +180,14 @@
         const frac = denom > 0 ? Math.abs(prev.v) / denom : 0.5;
         const zeroPoint = { t: prev.t + (point.t - prev.t) * frac, v: 0 };
         segment.push(zeroPoint);
-        flush();
+        flushSignedSegment(ctx, segment, activeSign);
         segment = [zeroPoint, point];
         activeSign = nextSign;
       } else {
         segment.push(point);
       }
     }
-    flush();
+    flushSignedSegment(ctx, segment, activeSign);
   }
 
   function nearestPoint(points, tTarget) {
@@ -190,25 +209,7 @@
     });
   }
 
-  function paintChart(canvas, seriesList, options, pointerX) {
-    const size = syncCanvasSize(canvas);
-    const graphics = canvas.getContext("2d");
-    if (!graphics) return;
-    const box = plotBox(size);
-    const opts = options || {};
-
-    graphics.clearRect(0, 0, size.width, size.height);
-    graphics.fillStyle = CHART_BG;
-    graphics.fillRect(0, 0, size.width, size.height);
-
-    const allPoints = collectPoints(seriesList);
-    if (!allPoints.length) {
-      graphics.fillStyle = LABEL_FILL;
-      graphics.font = LABEL_FONT;
-      graphics.fillText("Waiting for samples…", PLOT_LEFT, PLOT_TOP);
-      return;
-    }
-
+  function computeBounds(allPoints, opts) {
     let tMin = Infinity;
     let tMax = -Infinity;
     let vMin = Infinity;
@@ -229,7 +230,6 @@
       if (vMin > 0) vMin = 0;
       if (vMax < 0) vMax = 0;
     }
-
     let span = Math.max(MIN_SPAN_MS, tMax - tMin);
     if (span > MAX_WINDOW_MS) {
       tMin = tMax - MAX_WINDOW_MS;
@@ -240,9 +240,10 @@
       vMin -= FLAT_RANGE_PAD;
     }
     const pad = (vMax - vMin) * VALUE_PAD_RATIO;
-    vMin -= pad;
-    vMax += pad;
+    return { tMin: tMin, span: span, vMin: vMin - pad, vMax: vMax + pad };
+  }
 
+  function drawGrid(graphics, box, vMin, vMax, yDigits) {
     graphics.strokeStyle = GRID_STROKE;
     graphics.beginPath();
     for (let i = 0; i <= GRID_LINES + 1; i += 1) {
@@ -251,19 +252,20 @@
       graphics.lineTo(box.left + box.width, y);
     }
     graphics.stroke();
-
     graphics.fillStyle = LABEL_FILL;
     graphics.font = LABEL_FONT;
     graphics.textAlign = "right";
     graphics.textBaseline = "middle";
     for (let i = 0; i <= GRID_LINES + 1; i += 1) {
       const ratio = i / (GRID_LINES + 1);
-      graphics.fillText(formatAxisValue(vMax - (vMax - vMin) * ratio, opts.yDigits),
-        PLOT_LEFT - 4, box.top + box.height * ratio);
+      graphics.fillText(
+        formatAxisValue(vMax - (vMax - vMin) * ratio, yDigits),
+        PLOT_LEFT - 4,
+        box.top + box.height * ratio
+      );
     }
     graphics.textAlign = "left";
     graphics.textBaseline = "alphabetic";
-
     if (vMin < 0 && vMax > 0) {
       const zeroY = mapY(0, vMin, vMax, box);
       graphics.strokeStyle = ZERO_STROKE;
@@ -272,8 +274,10 @@
       graphics.lineTo(box.left + box.width, zeroY);
       graphics.stroke();
     }
+  }
 
-    (opts.guides || []).forEach(function (guide) {
+  function drawGuides(graphics, box, vMin, vMax, guides) {
+    (guides || []).forEach(function (guide) {
       if (typeof guide.v !== "number" || Number.isNaN(guide.v)) return;
       const y = mapY(guide.v, vMin, vMax, box);
       graphics.strokeStyle = guide.color || GUIDE_STROKE;
@@ -288,69 +292,131 @@
         graphics.fillText(guide.label, box.left + 4, y - 3);
       }
     });
+  }
 
+  function drawSeriesList(graphics, seriesList, opts, bounds, box) {
     seriesList.forEach(function (series) {
-      const points = visiblePoints(series, tMin);
+      const points = visiblePoints(series, bounds.tMin);
       if (!points.length) return;
       if (opts.signed || series.signed) {
-        drawSignedPolyline(graphics, points, tMin, span, vMin, vMax, box,
+        drawSignedPolyline(
+          graphics,
+          points,
+          bounds.tMin,
+          bounds.span,
+          bounds.vMin,
+          bounds.vMax,
+          box,
           series.positiveColor || opts.positiveColor || POSITIVE_COLOR,
-          series.negativeColor || opts.negativeColor || NEGATIVE_COLOR);
+          series.negativeColor || opts.negativeColor || NEGATIVE_COLOR
+        );
       } else {
-        drawPolyline(graphics, points, tMin, span, vMin, vMax, box,
-          series.color || DEFAULT_SERIES_COLOR);
+        drawPolyline(
+          graphics,
+          points,
+          bounds.tMin,
+          bounds.span,
+          bounds.vMin,
+          bounds.vMax,
+          box,
+          series.color || DEFAULT_SERIES_COLOR
+        );
       }
     });
+  }
 
+  function drawHover(graphics, seriesList, opts, bounds, box, pointerX) {
     const hoverValues = [];
-    if (typeof pointerX === "number" && pointerX >= box.left && pointerX <= box.left + box.width) {
-      const tTarget = tMin + ((pointerX - box.left) / Math.max(1, box.width - 1)) * span;
-      graphics.strokeStyle = CROSSHAIR_STROKE;
-      graphics.beginPath();
-      graphics.moveTo(pointerX, box.top);
-      graphics.lineTo(pointerX, box.top + box.height);
-      graphics.stroke();
-      seriesList.forEach(function (series) {
-        const hit = nearestPoint(visiblePoints(series, tMin), tTarget);
-        if (!hit) return;
-        const color = seriesColor(series, opts, hit.v);
-        graphics.fillStyle = color;
-        graphics.beginPath();
-        graphics.arc(mapX(hit.t, tMin, span, box), mapY(hit.v, vMin, vMax, box),
-          CROSSHAIR_RADIUS, 0, Math.PI * 2);
-        graphics.fill();
-        hoverValues.push({ t: hit.t, v: hit.v, name: series.name || "" });
-      });
+    if (typeof pointerX !== "number" || pointerX < box.left || pointerX > box.left + box.width) {
+      return hoverValues;
     }
+    const tTarget =
+      bounds.tMin + ((pointerX - box.left) / Math.max(1, box.width - 1)) * bounds.span;
+    graphics.strokeStyle = CROSSHAIR_STROKE;
+    graphics.beginPath();
+    graphics.moveTo(pointerX, box.top);
+    graphics.lineTo(pointerX, box.top + box.height);
+    graphics.stroke();
+    seriesList.forEach(function (series) {
+      const hit = nearestPoint(visiblePoints(series, bounds.tMin), tTarget);
+      if (!hit) return;
+      graphics.fillStyle = seriesColor(series, opts, hit.v);
+      graphics.beginPath();
+      graphics.arc(
+        mapX(hit.t, bounds.tMin, bounds.span, box),
+        mapY(hit.v, bounds.vMin, bounds.vMax, box),
+        CROSSHAIR_RADIUS,
+        0,
+        Math.PI * 2
+      );
+      graphics.fill();
+      hoverValues.push({ t: hit.t, v: hit.v, name: series.name || "" });
+    });
+    return hoverValues;
+  }
 
+  function paintFooter(graphics, opts, span, hoverValues) {
     graphics.fillStyle = LABEL_FILL;
     graphics.font = LABEL_FONT;
     let label = (opts.legend ? opts.legend + " · " : "") + formatWindowLabel(span);
     if (hoverValues.length) {
       const parts = hoverValues.map(function (item) {
-        return (item.name ? item.name + " " : "") +
-          formatAxisValue(item.v, opts.yDigits) + (opts.unit ? " " + opts.unit : "");
+        return (
+          (item.name ? item.name + " " : "") +
+          formatAxisValue(item.v, opts.yDigits) +
+          (opts.unit ? " " + opts.unit : "")
+        );
       });
       label = formatTime(hoverValues[0].t) + " · " + parts.join(" · ");
     }
     graphics.fillText(label, PLOT_LEFT, 12);
   }
 
+  function paintChart(canvas, seriesList, options, pointerX) {
+    const size = syncCanvasSize(canvas);
+    const graphics = canvas.getContext("2d");
+    if (!graphics) return;
+    const box = plotBox(size);
+    const opts = options || {};
+    graphics.clearRect(0, 0, size.width, size.height);
+    graphics.fillStyle = CHART_BG;
+    graphics.fillRect(0, 0, size.width, size.height);
+    const allPoints = collectPoints(seriesList);
+    if (!allPoints.length) {
+      graphics.fillStyle = LABEL_FILL;
+      graphics.font = LABEL_FONT;
+      graphics.fillText("Waiting for samples…", PLOT_LEFT, PLOT_TOP);
+      return;
+    }
+    const bounds = computeBounds(allPoints, opts);
+    drawGrid(graphics, box, bounds.vMin, bounds.vMax, opts.yDigits);
+    drawGuides(graphics, box, bounds.vMin, bounds.vMax, opts.guides);
+    drawSeriesList(graphics, seriesList, opts, bounds, box);
+    const hoverValues = drawHover(graphics, seriesList, opts, bounds, box, pointerX);
+    paintFooter(graphics, opts, bounds.span, hoverValues);
+  }
+
+  function redrawChartPointer(canvas, pointerX) {
+    const state = chartState.get(canvas);
+    if (!state) return;
+    state.pointerX = pointerX;
+    paintChart(canvas, state.seriesList, state.options, pointerX);
+  }
+
   function bindPointer(canvas) {
     if (canvas.dataset.chartBound === "1") return;
     canvas.dataset.chartBound = "1";
     canvas.style.touchAction = "none";
-    function redraw(pointerX) {
-      const state = chartState.get(canvas);
-      if (!state) return;
-      state.pointerX = pointerX;
-      paintChart(canvas, state.seriesList, state.options, pointerX);
-    }
     canvas.addEventListener("pointermove", function (event) {
       const rect = canvas.getBoundingClientRect();
-      redraw(((event.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width);
+      redrawChartPointer(
+        canvas,
+        ((event.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width
+      );
     });
-    canvas.addEventListener("pointerleave", function () { redraw(undefined); });
+    canvas.addEventListener("pointerleave", function () {
+      redrawChartPointer(canvas, undefined);
+    });
   }
 
   function drawSeries(canvas, seriesList, options) {

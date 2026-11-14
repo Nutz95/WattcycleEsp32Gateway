@@ -304,110 +304,15 @@
     if (data.valid && typeof data.totalAh === "number" && data.totalAh > 0) {
       lastTotalAh = data.totalAh;
     }
-
     const pack = activeDay && dayOverlayPack !== null ? dayOverlayPack : packHistory;
     const solar = activeDay && dayOverlaySolar !== null ? dayOverlaySolar : solarHistory;
-
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartVoltage"),
-      [{ name: "V", color: "#60a5fa", points: global.WattcycleHistory.toPoints(pack, "v") }],
-      { unit: "V", yDigits: 2 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartCurrent"),
-      [{ name: "I", points: global.WattcycleHistory.toPoints(pack, "i") }],
-      {
-        unit: "A",
-        yDigits: 2,
-        signed: true,
-        legend: "+ charge / − discharge",
-        positiveColor: "#3ecf8e",
-        negativeColor: "#ff6b6b"
-      }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartPower"),
-      [{ name: "P", points: global.WattcycleHistory.toPoints(pack, "p") }],
-      {
-        unit: "W",
-        yDigits: 0,
-        signed: true,
-        legend: "+ charge / − discharge",
-        positiveColor: "#f0b429",
-        negativeColor: "#ff6b6b"
-      }
-    );
-    const capacityGuides = [];
-    if (lastTotalAh > 0) {
-      capacityGuides.push(
-        { v: lastTotalAh * 0.1, label: "10%", color: "rgba(255,107,107,0.7)" },
-        { v: lastTotalAh * 0.9, label: "90%", color: "rgba(240,180,41,0.7)" }
-      );
-    }
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartCapacity"),
-      [{ name: "Ah", color: "#c084fc", points: global.WattcycleHistory.toPoints(pack, "ah") }],
-      { unit: "Ah", yDigits: 1, guides: capacityGuides }
-    );
-    global.WattcycleCharts.drawSeries(document.getElementById("chartTemps"), [
-      { name: "MOS", color: "#fb7185", points: global.WattcycleHistory.toPoints(pack, "mos") },
-      { name: "PCB", color: "#38bdf8", points: global.WattcycleHistory.toPoints(pack, "pcb") }
-    ], { legend: "MOS / PCB", unit: "°C", yDigits: 1 });
-
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistSolarVoltage"),
-      [{ name: "V", color: "#60a5fa", points: global.WattcycleSolarHistory.toPoints(solar, "v") }],
-      { unit: "V", yDigits: 2 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistSolarCurrent"),
-      [{ name: "I", color: "#3ecf8e", points: global.WattcycleSolarHistory.toPoints(solar, "i") }],
-      { unit: "A", yDigits: 3 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistSolarPower"),
-      [{ name: "P", color: "#f0b429", points: global.WattcycleSolarHistory.toPoints(solar, "p") }],
-      { unit: "W", yDigits: 1 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistSolarEnergy"),
-      [{ name: "Wh", color: "#c084fc", points: global.WattcycleSolarHistory.toPoints(solar, "wh") }],
-      { unit: "Wh", yDigits: 3 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistSolarCapacity"),
-      [{ name: "Ah", color: "#38bdf8", points: global.WattcycleSolarHistory.toPoints(solar, "ah") }],
-      { unit: "Ah", yDigits: 3 }
-    );
-
-    const ecoHist = activeDay && dayOverlayEco !== null
-      ? dayOverlayEco
-      : ecoflowHistory || global.WattcycleEcoflowHistory.all();
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistEcoSoc"),
-      [{ name: "SoC", color: "#3ecf8e", points: global.WattcycleEcoflowHistory.toPoints(ecoHist, "soc") }],
-      { unit: "%", yDigits: 0 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistEcoAcOut"),
-      [{ name: "AC out", color: "#f0b429", points: global.WattcycleEcoflowHistory.toPoints(ecoHist, "acOut") }],
-      { unit: "W", yDigits: 0 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistEcoAcIn"),
-      [{ name: "AC in", color: "#60a5fa", points: global.WattcycleEcoflowHistory.toPoints(ecoHist, "acIn") }],
-      { unit: "W", yDigits: 0 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistEcoDcOut"),
-      [{ name: "DC", color: "#c084fc", points: global.WattcycleEcoflowHistory.toPoints(ecoHist, "dcOut") }],
-      { unit: "W", yDigits: 0 }
-    );
-    global.WattcycleCharts.drawSeries(
-      document.getElementById("chartHistEcoUsbOut"),
-      [{ name: "USB", color: "#38bdf8", points: global.WattcycleEcoflowHistory.toPoints(ecoHist, "usbOut") }],
-      { unit: "W", yDigits: 0 }
-    );
+    const ecoHist =
+      activeDay && dayOverlayEco !== null
+        ? dayOverlayEco
+        : ecoflowHistory || global.WattcycleEcoflowHistory.all();
+    global.WattcycleHistoryCharts.paintPack(pack, lastTotalAh);
+    global.WattcycleHistoryCharts.paintSolar(solar);
+    global.WattcycleHistoryCharts.paintEco(ecoHist);
     if (global.WattcycleHistoryPlugs) {
       global.WattcycleHistoryPlugs.render();
     }

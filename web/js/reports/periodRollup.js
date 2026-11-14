@@ -80,24 +80,29 @@
     return { from: from, to: to, days: listDaysInRange(from, to) };
   }
 
-  async function mapPool(items, concurrency, worker) {
-    const results = new Array(items.length);
-    let next = 0;
-    async function runOne() {
-      for (;;) {
-        const index = next;
-        next += 1;
-        if (index >= items.length) return;
-        results[index] = await worker(items[index], index);
-      }
+  async function mapPoolRunner(state) {
+    for (;;) {
+      const index = state.next;
+      state.next += 1;
+      if (index >= state.items.length) return;
+      state.results[index] = await state.worker(state.items[index], index);
     }
+  }
+
+  async function mapPool(items, concurrency, worker) {
+    const state = {
+      items: items,
+      worker: worker,
+      results: new Array(items.length),
+      next: 0,
+    };
     const runners = [];
     const count = Math.max(1, Math.min(concurrency || 3, items.length || 1));
     for (let i = 0; i < count; i += 1) {
-      runners.push(runOne());
+      runners.push(mapPoolRunner(state));
     }
     await Promise.all(runners);
-    return results;
+    return state.results;
   }
 
   function sumPackDays(days) {

@@ -4,7 +4,6 @@
   const VERSION = 9;
   const VOLT_DECI = 10;
   const AMP_CENTI = 100;
-  // Mirrors ecoflow_bridge::ExtraFlags / RuntimeFlags.
   const EXTRA_AC_INPUT_ON = 1 << 0;
   const EXTRA_PV_INPUT_ON = 1 << 1;
   const EXTRA_CELL_TEMP = 1 << 2;
@@ -35,7 +34,7 @@
     return new TextDecoder().decode(bytes.subarray(offset, end));
   }
 
-  function decodeTelemetry(buffer) {
+  function openCursor(buffer) {
     const bytes = new Uint8Array(buffer);
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     if (bytes.length < 32 || u32(view, 0) !== MAGIC) {
@@ -45,30 +44,36 @@
     if (version !== VERSION) {
       throw new Error("Unsupported telemetry version " + version);
     }
+    return { bytes: bytes, view: view, offset: 5, version: version };
+  }
 
-    let offset = 5;
+  function need(cur, n, label) {
+    if (cur.offset + n > cur.bytes.length) {
+      throw new Error(label);
+    }
+  }
+
+  function readPackCore(cur, data) {
+    const view = cur.view;
+    let offset = cur.offset;
     const flags = u8(view, offset); offset += 1;
-    const data = {
-      version: version,
-      valid: (flags & 0x01) !== 0,
-      gateway: {
-        wifi: (flags & 0x02) !== 0,
-        ble: (flags & 0x04) !== 0,
-        telemetryFresh: (flags & 0x20) !== 0,
-        solarLink: (flags & 0x40) !== 0,
-        spp: (flags & 0x80) !== 0,
-        bmsEncrypted: false
-      },
-      warnings: {
-        protection: (flags & 0x08) !== 0,
-        fault: (flags & 0x10) !== 0
-      },
-      esp: {},
-      solar: {},
-      ecoflow: {},
-      balancing: []
+    data.valid = (flags & 0x01) !== 0;
+    data.gateway = {
+      wifi: (flags & 0x02) !== 0,
+      ble: (flags & 0x04) !== 0,
+      telemetryFresh: (flags & 0x20) !== 0,
+      solarLink: (flags & 0x40) !== 0,
+      spp: (flags & 0x80) !== 0,
+      bmsEncrypted: false,
     };
-
+    data.warnings = {
+      protection: (flags & 0x08) !== 0,
+      fault: (flags & 0x10) !== 0,
+    };
+    data.esp = {};
+    data.solar = {};
+    data.ecoflow = {};
+    data.balancing = [];
     data.soc = u8(view, offset); offset += 1;
     data.soh = u8(view, offset); offset += 1;
     data.voltage = u16(view, offset) / 100; offset += 2;
@@ -82,14 +87,18 @@
     data.mosTemp = i16(view, offset) / 10; offset += 2;
     data.pcbTemp = i16(view, offset) / 10; offset += 2;
     data.updatedAtMs = u32(view, offset); offset += 4;
+    cur.offset = offset;
+  }
 
+  function readCells(cur, data) {
+    const view = cur.view;
+    let offset = cur.offset;
     const cellCount = u8(view, offset); offset += 1;
     data.cells = [];
     for (let i = 0; i < cellCount; i += 1) {
       data.cells.push(u16(view, offset) / 1000);
       offset += 2;
     }
-
     const balanceByteCount = Math.ceil(cellCount / 8);
     for (let i = 0; i < cellCount; i += 1) {
       data.balancing[i] = false;
@@ -103,44 +112,52 @@
         }
       }
     }
-
     const cellTempCount = u8(view, offset); offset += 1;
     data.cellTemps = [];
     for (let i = 0; i < cellTempCount; i += 1) {
       data.cellTemps.push(i16(view, offset) / 10);
       offset += 2;
     }
-
     data.warnings.status1 = u8(view, offset); offset += 1;
     data.warnings.status2 = u8(view, offset); offset += 1;
     data.warnings.status5 = u8(view, offset); offset += 1;
     data.warnings.warn1 = u8(view, offset); offset += 1;
     data.warnings.warn2 = u8(view, offset); offset += 1;
+    cur.offset = offset;
+  }
 
+  function readIdentity(cur, data) {
+    const bytes = cur.bytes;
+    let offset = cur.offset;
     data.product = {
       fw: readFixedString(bytes, offset, 20),
       mfr: readFixedString(bytes, offset + 20, 20),
-      sn: readFixedString(bytes, offset + 40, 20)
+      sn: readFixedString(bytes, offset + 40, 20),
     };
     offset += 60;
     data.gateway.ip = readFixedString(bytes, offset, 16); offset += 16;
     data.gateway.bleAddress = readFixedString(bytes, offset, 18); offset += 18;
     data.gateway.error = readFixedString(bytes, offset, 64); offset += 64;
-
-    data.esp.cpu0 = u8(view, offset); offset += 1;
-    data.esp.cpu1 = u8(view, offset); offset += 1;
-    data.esp.chipTemp = i16(view, offset) / 10; offset += 2;
-    data.esp.heapKb = u16(view, offset); offset += 2;
-    data.esp.uptimeSec = u32(view, offset); offset += 4;
+    data.esp.cpu0 = u8(cur.view, offset); offset += 1;
+    data.esp.cpu1 = u8(cur.view, offset); offset += 1;
+    data.esp.chipTemp = i16(cur.view, offset) / 10; offset += 2;
+    data.esp.heapKb = u16(cur.view, offset); offset += 2;
+    data.esp.uptimeSec = u32(cur.view, offset); offset += 4;
     data.esp.c6HeapKb = null;
+    cur.offset = offset;
+  }
 
-    // v4 fixed solar block + bridge ESP health trailer (fail closed).
+  function readSolarBridge(cur, data) {
     const SOLAR_BLOCK_BYTES = 73;
     const BRIDGE_ESP_BYTES = 10;
     const BMS_BRIDGE_TRAILER = 11;
-    if (offset + SOLAR_BLOCK_BYTES + BRIDGE_ESP_BYTES + BMS_BRIDGE_TRAILER > bytes.length) {
-      throw new Error("Truncated telemetry solar/bridge trailer");
-    }
+    need(
+      cur,
+      SOLAR_BLOCK_BYTES + BRIDGE_ESP_BYTES + BMS_BRIDGE_TRAILER,
+      "Truncated telemetry solar/bridge trailer"
+    );
+    const view = cur.view;
+    let offset = cur.offset;
     const solarFlags = u8(view, offset); offset += 1;
     data.solar.valid = (solarFlags & 0x01) !== 0;
     data.solar.checksumOk = (solarFlags & 0x02) !== 0;
@@ -155,27 +172,27 @@
     data.solar.runtimeS = u32(view, offset); offset += 4;
     data.solar.frameCount = u32(view, offset); offset += 4;
     data.solar.seq = u32(view, offset); offset += 4;
-    data.solar.target = readFixedString(bytes, offset, 16); offset += 16;
-    data.solar.error = readFixedString(bytes, offset, 24); offset += 24;
+    data.solar.target = readFixedString(cur.bytes, offset, 16); offset += 16;
+    data.solar.error = readFixedString(cur.bytes, offset, 24); offset += 24;
     data.solar.linkFresh = data.gateway.solarLink;
     data.solar.sppConnected = data.gateway.spp;
     data.gateway.espNowEncrypted = data.solar.espNowEncrypted;
-
     data.bridgeEsp = {
       cpu0: u8(view, offset),
       cpu1: u8(view, offset + 1),
       chipTemp: i16(view, offset + 2) / 10,
       heapKb: u16(view, offset + 4),
       uptimeSec: u32(view, offset + 6),
-      valid: data.solar.bridgeEspValid
+      valid: data.solar.bridgeEspValid,
     };
     offset += BRIDGE_ESP_BYTES;
+    cur.offset = offset;
+  }
 
-    // v5: BMS BLE bridge ESP health trailer
-    const BMS_BRIDGE_ESP_BYTES = 11;
-    if (offset + BMS_BRIDGE_ESP_BYTES > bytes.length) {
-      throw new Error("Truncated telemetry BMS-bridge trailer");
-    }
+  function readBmsBridge(cur, data) {
+    need(cur, 11, "Truncated telemetry BMS-bridge trailer");
+    const view = cur.view;
+    let offset = cur.offset;
     const bmsBridgeFlags = u8(view, offset); offset += 1;
     data.gateway.ntp = (bmsBridgeFlags & 0x02) !== 0;
     data.bmsBridgeEsp = {
@@ -184,15 +201,16 @@
       chipTemp: i16(view, offset + 2) / 10,
       heapKb: u16(view, offset + 4),
       uptimeSec: u32(view, offset + 6),
-      valid: (bmsBridgeFlags & 0x01) !== 0
+      valid: (bmsBridgeFlags & 0x01) !== 0,
     };
     offset += 10;
+    cur.offset = offset;
+  }
 
-    // v6: EcoFlow power-station bridge block + S3 ESP health
-    const ECOFLOW_BLOCK_BYTES = 59;
-    if (offset + ECOFLOW_BLOCK_BYTES > bytes.length) {
-      throw new Error("Truncated telemetry EcoFlow trailer");
-    }
+  function readEcoflowCore(cur, data) {
+    need(cur, 59, "Truncated telemetry EcoFlow trailer");
+    const view = cur.view;
+    let offset = cur.offset;
     const ecoFlags = u8(view, offset); offset += 1;
     data.ecoflow.linkFresh = (ecoFlags & 0x01) !== 0;
     data.ecoflow.bleConnected = (ecoFlags & 0x02) !== 0;
@@ -215,22 +233,23 @@
     data.ecoflow.remainMinutes = u16(view, offset); offset += 2;
     data.ecoflow.seq = u32(view, offset); offset += 4;
     data.ecoflow.telemetryCount = u32(view, offset); offset += 4;
-    data.ecoflow.error = readFixedString(bytes, offset, 24); offset += 24;
+    data.ecoflow.error = readFixedString(cur.bytes, offset, 24); offset += 24;
     data.ecoflowBridgeEsp = {
       cpu0: u8(view, offset),
       cpu1: u8(view, offset + 1),
       chipTemp: i16(view, offset + 2) / 10,
       heapKb: u16(view, offset + 4),
       uptimeSec: u32(view, offset + 6),
-      valid: data.ecoflow.bridgeEspValid
+      valid: data.ecoflow.bridgeEspValid,
     };
     offset += 10;
+    cur.offset = offset;
+  }
 
-    // v9: station detail, 25 bytes. extraFlags match the ESP-NOW extra bits.
-    const ECOFLOW_DETAIL_BYTES = 25;
-    if (offset + ECOFLOW_DETAIL_BYTES > bytes.length) {
-      throw new Error("Truncated telemetry EcoFlow detail");
-    }
+  function readEcoflowDetail(cur, data) {
+    need(cur, 25, "Truncated telemetry EcoFlow detail");
+    const view = cur.view;
+    let offset = cur.offset;
     const extra = u8(view, offset); offset += 1;
     data.ecoflow.acInputOn = (extra & EXTRA_AC_INPUT_ON) !== 0;
     data.ecoflow.pvInputOn = (extra & EXTRA_PV_INPUT_ON) !== 0;
@@ -256,11 +275,13 @@
     data.ecoflow.minMosTempC = data.ecoflow.haveCellTemp ? i16(view, offset) : null; offset += 2;
     data.ecoflow.maxMosTempC = data.ecoflow.haveCellTemp ? i16(view, offset) : null; offset += 2;
     data.ecoflow.errCode = data.ecoflow.haveErr ? u32(view, offset) : null; offset += 4;
+    cur.offset = offset;
+  }
 
-    const ECOFLOW_RUNTIME_BYTES = 25;
-    if (offset + ECOFLOW_RUNTIME_BYTES > bytes.length) {
-      throw new Error("Truncated telemetry EcoFlow runtime");
-    }
+  function readEcoflowRuntime(cur, data) {
+    need(cur, 25, "Truncated telemetry EcoFlow runtime");
+    const view = cur.view;
+    let offset = cur.offset;
     const runtime = u8(view, offset); offset += 1;
     data.ecoflow.haveAcInElec = (runtime & RUNTIME_AC_IN) !== 0;
     data.ecoflow.haveAcOutElec = (runtime & RUNTIME_AC_OUT) !== 0;
@@ -282,16 +303,32 @@
     data.ecoflow.remainCapMah = data.ecoflow.haveCapacity ? u16(view, offset) : null; offset += 2;
     data.ecoflow.pcsDcTempC = data.ecoflow.havePcsTemp ? i16(view, offset) : null; offset += 2;
     data.ecoflow.pcsAcTempC = data.ecoflow.havePcsTemp ? i16(view, offset) : null; offset += 2;
+    cur.offset = offset;
+  }
 
-    if (offset + 2 <= bytes.length) {
-      const c6HeapKb = i16(view, offset);
+  function readTrailers(cur, data) {
+    if (cur.offset + 2 <= cur.bytes.length) {
+      const c6HeapKb = i16(cur.view, cur.offset);
       data.esp.c6HeapKb = c6HeapKb < 0 ? null : c6HeapKb;
-      offset += 2;
+      cur.offset += 2;
     }
-    if (offset + 1 <= bytes.length) {
-      data.gateway.bmsEncrypted = (u8(view, offset) & 1) !== 0;
+    if (cur.offset + 1 <= cur.bytes.length) {
+      data.gateway.bmsEncrypted = (u8(cur.view, cur.offset) & 1) !== 0;
     }
+  }
 
+  function decodeTelemetry(buffer) {
+    const cur = openCursor(buffer);
+    const data = { version: cur.version };
+    readPackCore(cur, data);
+    readCells(cur, data);
+    readIdentity(cur, data);
+    readSolarBridge(cur, data);
+    readBmsBridge(cur, data);
+    readEcoflowCore(cur, data);
+    readEcoflowDetail(cur, data);
+    readEcoflowRuntime(cur, data);
+    readTrailers(cur, data);
     return data;
   }
 

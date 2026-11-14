@@ -4,150 +4,158 @@
   const MAX_POINTS = 2880;
   const PERSIST_EVERY_MS = 15000;
 
-  function createStore(storageKey) {
-    let memoryPoints = null;
-    let lastPersistMs = 0;
+  function loadPersisted(storageKey) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  }
 
-    function loadPersisted() {
+  function downsample(points, targetCount) {
+    if (points.length <= targetCount) {
+      return points.slice();
+    }
+    const out = [];
+    const lastIndex = points.length - 1;
+    for (let i = 0; i < targetCount; i += 1) {
+      const index = Math.round((i * lastIndex) / (targetCount - 1));
+      out.push(points[index]);
+    }
+    return out;
+  }
+
+  function savePersisted(storageKey, points) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(points));
+    } catch (error) {
+      const trimmed = downsample(points, Math.floor(MAX_POINTS / 2));
       try {
-        const raw = localStorage.getItem(storageKey);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (error) {
-        return [];
-      }
-    }
-
-    function downsample(points, targetCount) {
-      if (points.length <= targetCount) {
-        return points.slice();
-      }
-      const out = [];
-      const lastIndex = points.length - 1;
-      for (let i = 0; i < targetCount; i += 1) {
-        const index = Math.round((i * lastIndex) / (targetCount - 1));
-        out.push(points[index]);
-      }
-      return out;
-    }
-
-    function savePersisted(points) {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(points));
-      } catch (error) {
-        const trimmed = downsample(points, Math.floor(MAX_POINTS / 2));
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(trimmed));
-        } catch (ignored) {}
-      }
-    }
-
-    function prune(points, now) {
-      let next = points.filter(function (point) {
-        return now - point.t <= MAX_AGE_MS;
-      });
-      if (next.length > MAX_POINTS) {
-        next = downsample(next, MAX_POINTS);
-      }
-      return next;
-    }
-
-    function ensureLoaded() {
-      if (memoryPoints == null) {
-        memoryPoints = loadPersisted();
-      }
-      return memoryPoints;
-    }
-
-    function pushSample(sample) {
-      const now = Date.now();
-      let points = prune(ensureLoaded(), now);
-      const last = points[points.length - 1];
-      if (last && sample.t === last.t) {
-        points[points.length - 1] = sample;
-      } else {
-        points.push(sample);
-      }
-      points = prune(points, now);
-      memoryPoints = points;
-      if (lastPersistMs === 0 || now - lastPersistMs >= PERSIST_EVERY_MS) {
-        savePersisted(points);
-        lastPersistMs = now;
-      }
-      return points;
-    }
-
-    function mergeSamples(incoming) {
-      if (!Array.isArray(incoming) || incoming.length === 0) {
-        return all();
-      }
-      const now = Date.now();
-      const byTime = new Map();
-      prune(ensureLoaded(), now).forEach(function (sample) {
-        if (sample && typeof sample.t === "number") {
-          byTime.set(sample.t, Object.assign({}, sample));
-        }
-      });
-      incoming.forEach(function (sample) {
-        if (!sample || typeof sample.t !== "number") return;
-        const prev = byTime.get(sample.t) || { t: sample.t };
-        byTime.set(sample.t, Object.assign(prev, sample));
-      });
-      let points = Array.from(byTime.values()).sort(function (a, b) {
-        return a.t - b.t;
-      });
-      points = prune(points, now);
-      memoryPoints = points;
-      savePersisted(points);
-      lastPersistMs = now;
-      return points;
-    }
-
-    function replaceAll(samples) {
-      const now = Date.now();
-      const points = prune(
-        (samples || []).filter(function (sample) {
-          return sample && typeof sample.t === "number";
-        }),
-        now
-      );
-      memoryPoints = points;
-      savePersisted(points);
-      lastPersistMs = now;
-      return points;
-    }
-
-    function all() {
-      return prune(ensureLoaded(), Date.now());
-    }
-
-    function clear() {
-      memoryPoints = [];
-      lastPersistMs = 0;
-      try {
-        localStorage.removeItem(storageKey);
+        localStorage.setItem(storageKey, JSON.stringify(trimmed));
       } catch (ignored) {}
-      return memoryPoints;
     }
+  }
 
-    function toPoints(history, key) {
-      return (history || [])
-        .filter(function (sample) {
-          return typeof sample.t === "number" && typeof sample[key] === "number";
-        })
-        .map(function (sample) {
-          return { t: sample.t, v: sample[key] };
-        });
+  function prune(points, now) {
+    let next = points.filter(function (point) {
+      return now - point.t <= MAX_AGE_MS;
+    });
+    if (next.length > MAX_POINTS) {
+      next = downsample(next, MAX_POINTS);
     }
+    return next;
+  }
 
+  function ensureLoaded(state) {
+    if (state.memoryPoints == null) {
+      state.memoryPoints = loadPersisted(state.storageKey);
+    }
+    return state.memoryPoints;
+  }
+
+  function pushSample(state, sample) {
+    const now = Date.now();
+    let points = prune(ensureLoaded(state), now);
+    const last = points[points.length - 1];
+    if (last && sample.t === last.t) {
+      points[points.length - 1] = sample;
+    } else {
+      points.push(sample);
+    }
+    points = prune(points, now);
+    state.memoryPoints = points;
+    if (state.lastPersistMs === 0 || now - state.lastPersistMs >= PERSIST_EVERY_MS) {
+      savePersisted(state.storageKey, points);
+      state.lastPersistMs = now;
+    }
+    return points;
+  }
+
+  function mergeSamples(state, incoming) {
+    if (!Array.isArray(incoming) || incoming.length === 0) {
+      return prune(ensureLoaded(state), Date.now());
+    }
+    const now = Date.now();
+    const byTime = new Map();
+    prune(ensureLoaded(state), now).forEach(function (sample) {
+      if (sample && typeof sample.t === "number") {
+        byTime.set(sample.t, Object.assign({}, sample));
+      }
+    });
+    incoming.forEach(function (sample) {
+      if (!sample || typeof sample.t !== "number") return;
+      const prev = byTime.get(sample.t) || { t: sample.t };
+      byTime.set(sample.t, Object.assign(prev, sample));
+    });
+    let points = Array.from(byTime.values()).sort(function (a, b) {
+      return a.t - b.t;
+    });
+    points = prune(points, now);
+    state.memoryPoints = points;
+    savePersisted(state.storageKey, points);
+    state.lastPersistMs = now;
+    return points;
+  }
+
+  function replaceAll(state, samples) {
+    const now = Date.now();
+    const points = prune(
+      (samples || []).filter(function (sample) {
+        return sample && typeof sample.t === "number";
+      }),
+      now
+    );
+    state.memoryPoints = points;
+    savePersisted(state.storageKey, points);
+    state.lastPersistMs = now;
+    return points;
+  }
+
+  function clearStore(state) {
+    state.memoryPoints = [];
+    state.lastPersistMs = 0;
+    try {
+      localStorage.removeItem(state.storageKey);
+    } catch (ignored) {}
+    return state.memoryPoints;
+  }
+
+  function toPoints(history, key) {
+    return (history || [])
+      .filter(function (sample) {
+        return typeof sample.t === "number" && typeof sample[key] === "number";
+      })
+      .map(function (sample) {
+        return { t: sample.t, v: sample[key] };
+      });
+  }
+
+  function createStore(storageKey) {
+    const state = {
+      storageKey: storageKey,
+      memoryPoints: null,
+      lastPersistMs: 0,
+    };
     return {
-      pushSample: pushSample,
-      mergeSamples: mergeSamples,
-      replaceAll: replaceAll,
-      all: all,
-      clear: clear,
-      toPoints: toPoints
+      pushSample: function (sample) {
+        return pushSample(state, sample);
+      },
+      mergeSamples: function (incoming) {
+        return mergeSamples(state, incoming);
+      },
+      replaceAll: function (samples) {
+        return replaceAll(state, samples);
+      },
+      all: function () {
+        return prune(ensureLoaded(state), Date.now());
+      },
+      clear: function () {
+        return clearStore(state);
+      },
+      toPoints: toPoints,
     };
   }
 
