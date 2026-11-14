@@ -18,6 +18,7 @@ function loadSandbox() {
     "tariffProviderDefaults.js",
     "subscriptionMigrate.js",
     "tariffTimeUtils.js",
+    "tariffPricingResult.js",
     "tariffPricingResolve.js",
     "tariffPriceAt.js",
     "costing.js",

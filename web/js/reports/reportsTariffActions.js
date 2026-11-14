@@ -1,82 +1,100 @@
 (function (global) {
-  function bindTariffActions(getConfig, setConfig, onSaved) {
+  function statusEl() {
+    return document.getElementById("reportsTariffStatus");
+  }
+
+  function setStatus(text) {
+    const el = statusEl();
+    if (el) el.textContent = text;
+  }
+
+  function currentDraft(getConfig) {
+    return global.WattcycleTariffEditor
+      ? global.WattcycleTariffEditor.getDraft()
+      : getConfig();
+  }
+
+  function applyDraft(setConfig, draft) {
+    if (global.WattcycleTariffEditor) {
+      global.WattcycleTariffEditor.setDraft(draft);
+    }
+    setConfig(draft);
+  }
+
+  function bindSave(getConfig, setConfig, onSaved) {
     const saveBtn = document.getElementById("reportsTariffSaveBtn");
-    if (saveBtn) {
-      saveBtn.addEventListener("click", async function () {
-        const status = document.getElementById("reportsTariffStatus");
-        try {
-          const draft = global.WattcycleTariffEditor
-            ? global.WattcycleTariffEditor.getDraft()
-            : getConfig();
-          const saved = await global.WattcycleTariffStore.saveValidated(draft);
-          if (global.WattcycleTariffEditor) {
-            global.WattcycleTariffEditor.setDraft(saved);
-          }
-          setConfig(saved);
-          if (status) status.textContent = "Tarifs enregistrés dans ce navigateur.";
-          if (onSaved) onSaved(saved);
-        } catch (error) {
-          if (status) status.textContent = "Enregistrement refusé : " + error.message;
-        }
-      });
-    }
+    if (!saveBtn) return;
+    saveBtn.addEventListener("click", async function () {
+      try {
+        const draft = currentDraft(getConfig);
+        const saved = await global.WattcycleTariffStore.saveValidated(draft);
+        applyDraft(setConfig, saved);
+        setStatus("Tarifs enregistrés dans ce navigateur.");
+        if (onSaved) onSaved(saved);
+      } catch (error) {
+        setStatus("Enregistrement refusé : " + error.message);
+      }
+    });
+  }
+
+  function bindReset(setConfig) {
     const resetBtn = document.getElementById("reportsTariffResetBtn");
-    if (resetBtn) {
-      resetBtn.addEventListener("click", function () {
-        const defaults = global.WattcycleTariffStore.defaultConfig();
-        if (global.WattcycleTariffEditor) {
-          global.WattcycleTariffEditor.setDraft(defaults);
-        }
-        setConfig(defaults);
-        const status = document.getElementById("reportsTariffStatus");
-        if (status) status.textContent = "Défaut rechargé — cliquez Enregistrer pour persister.";
-      });
-    }
+    if (!resetBtn) return;
+    resetBtn.addEventListener("click", function () {
+      const defaults = global.WattcycleTariffStore.defaultConfig();
+      applyDraft(setConfig, defaults);
+      setStatus("Défaut rechargé — cliquez Enregistrer pour persister.");
+    });
+  }
+
+  function bindExport(getConfig) {
     const exportBtn = document.getElementById("reportsTariffExportBtn");
-    if (exportBtn) {
-      exportBtn.addEventListener("click", function () {
-        const draft = global.WattcycleTariffEditor
-          ? global.WattcycleTariffEditor.getDraft()
-          : getConfig() || global.WattcycleTariffStore.defaultConfig();
-        try {
-          const clean = global.WattcycleTariffValidate.validateConfig(draft);
-          const blob = new Blob([global.WattcycleTariffStore.exportJson(clean)], {
-            type: "application/json",
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "wattcycle-tariffs.json";
-          a.click();
-          URL.revokeObjectURL(url);
-        } catch (error) {
-          const status = document.getElementById("reportsTariffStatus");
-          if (status) status.textContent = "Export refusé : " + error.message;
-        }
-      });
-    }
+    if (!exportBtn) return;
+    exportBtn.addEventListener("click", function () {
+      const draft =
+        currentDraft(getConfig) || global.WattcycleTariffStore.defaultConfig();
+      try {
+        const clean = global.WattcycleTariffValidate.validateConfig(draft);
+        const blob = new Blob([global.WattcycleTariffStore.exportJson(clean)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "wattcycle-tariffs.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        setStatus("Export refusé : " + error.message);
+      }
+    });
+  }
+
+  function bindImport(setConfig) {
     const importFile = document.getElementById("reportsTariffImportFile");
-    if (importFile) {
-      importFile.addEventListener("change", function () {
-        const file = importFile.files && importFile.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function () {
-          const status = document.getElementById("reportsTariffStatus");
-          try {
-            const parsed = global.WattcycleTariffStore.importJson(String(reader.result || ""));
-            if (global.WattcycleTariffEditor) {
-              global.WattcycleTariffEditor.setDraft(parsed);
-            }
-            setConfig(parsed);
-            if (status) status.textContent = "Import OK — cliquez Enregistrer pour persister.";
-          } catch (error) {
-            if (status) status.textContent = "Import refusé : " + error.message;
-          }
-        };
-        reader.readAsText(file);
-      });
-    }
+    if (!importFile) return;
+    importFile.addEventListener("change", function () {
+      const file = importFile.files && importFile.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const parsed = global.WattcycleTariffStore.importJson(String(reader.result || ""));
+          applyDraft(setConfig, parsed);
+          setStatus("Import OK — cliquez Enregistrer pour persister.");
+        } catch (error) {
+          setStatus("Import refusé : " + error.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  function bindTariffActions(getConfig, setConfig, onSaved) {
+    bindSave(getConfig, setConfig, onSaved);
+    bindReset(setConfig);
+    bindExport(getConfig);
+    bindImport(setConfig);
   }
 
   global.WattcycleReportsTariffActions = {

@@ -17,7 +17,10 @@ function loadReportsSandbox() {
     "tariffTimezones.js",
     "tariffProviderDefaults.js",
     "subscriptionMigrate.js",
+    "tariffPricingResult.js",
     "tariffPricingResolve.js",
+    "tariffValidateWindows.js",
+    "tariffValidateProviders.js",
     "tariffValidate.js",
   ];
   for (const file of files) {
