@@ -26,15 +26,18 @@ bool TariffHttp::requireSignedIn() {
   return ShellyHttpSupport::requireAuth(server_, sessions_);
 }
 
-bool TariffHttp::allowTempoRead() {
+HttpReadDecision TariffHttp::readDecision() {
   char token[auth::kSessionTokenHexLen + 1] = {};
   ShellyHttpSupport::collectSessionToken(server_, token, sizeof(token));
-  const HttpReadDecision decision = decideHttpRead(guest_, sessions_, token);
-  if (decision.signedIn) {
-    return true;
-  }
-  // Tempo chips live on Overview — guest with overview bit may read.
-  return decision.allows(auth::IGuestAccess::kTabOverview);
+  return decideHttpRead(guest_, sessions_, token);
+}
+
+bool TariffHttp::allowTempoRead() {
+  return readDecision().allowsTempoChipRead();
+}
+
+bool TariffHttp::allowReportsTariffRead() {
+  return readDecision().allowsReportsRead();
 }
 
 void TariffHttp::handleTempoGet() {
@@ -73,10 +76,11 @@ void TariffHttp::handleCatalogGet() {
     ShellyHttpSupport::sendJson(server_, 404, "{\"error\":\"unavailable\"}");
     return;
   }
-  if (!requireSignedIn()) {
+  if (!allowReportsTariffRead()) {
+    ShellyHttpSupport::sendJson(server_, 401, "{\"error\":\"unauthorized\"}");
     return;
   }
-  applyPowerKvaArg();
+  // Read-only: powerKva query must not mutate hub state (guest / CSRF). Use refresh POST.
   const tariff::TariffCatalogRates rates = hub_->catalog();
   char json[900] = {};
   std::snprintf(
@@ -101,6 +105,29 @@ void TariffHttp::handleCatalogGet() {
   ShellyHttpSupport::sendJson(server_, 200, json);
 }
 
+void TariffHttp::handleCalendarGet() {
+  if (hub_ == nullptr) {
+    ShellyHttpSupport::sendJson(server_, 404, "{\"error\":\"unavailable\"}");
+    return;
+  }
+  if (!allowReportsTariffRead()) {
+    ShellyHttpSupport::sendJson(server_, 401, "{\"error\":\"unauthorized\"}");
+    return;
+  }
+  size_t scratchCap = 0;
+  char* scratch = hub_->jsonScratch(scratchCap);
+  if (scratch == nullptr || scratchCap < 2) {
+    ShellyHttpSupport::sendJson(server_, 500, "{\"error\":\"calendar_scratch\"}");
+    return;
+  }
+  scratch[0] = '\0';
+  if (!hub_->writeTempoCalendarJson(scratch, scratchCap)) {
+    ShellyHttpSupport::sendJson(server_, 500, "{\"error\":\"calendar_encode\"}");
+    return;
+  }
+  ShellyHttpSupport::sendJson(server_, 200, scratch);
+}
+
 void TariffHttp::handleRefreshPost() {
   if (hub_ == nullptr) {
     ShellyHttpSupport::sendJson(server_, 404, "{\"error\":\"unavailable\"}");
@@ -119,6 +146,7 @@ void TariffHttp::handleRefreshPost() {
 void TariffHttp::registerRoutes() {
   server_.on("/api/tempo", HTTP_GET, [this]() { handleTempoGet(); });
   server_.on("/api/tariff-catalog", HTTP_GET, [this]() { handleCatalogGet(); });
+  server_.on("/api/tempo-calendar", HTTP_GET, [this]() { handleCalendarGet(); });
   server_.on("/api/tariff-refresh", HTTP_POST, [this]() { handleRefreshPost(); });
 }
 

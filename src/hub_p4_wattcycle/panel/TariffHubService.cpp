@@ -1,10 +1,13 @@
 #include "TariffHubService.h"
 
 #include "Tariff/ApiCouleurTempoParser.h"
+#include "Tariff/CalendrierHistoryParser.h"
+#include "Tariff/CalendrierPredictionsParser.h"
 #include "Tariff/CalendrierRemaining.h"
 #include "Tariff/CalendrierTempoParser.h"
 #include "Tariff/HttpsUrl.h"
 #include "Tariff/OpenDpeTrvParser.h"
+#include "Tariff/TempoCalendarJson.h"
 #include "Tariff/TariffCatalogMerge.h"
 #include "Tariff/TariffEffectiveDate.h"
 #include "Tariff/TrvBleuOfficialRates.h"
@@ -19,6 +22,7 @@ namespace wattcycle::panel {
 namespace {
 
 constexpr uint32_t kRefreshIntervalMs = 12u * 60u * 60u * 1000u;
+constexpr uint32_t kBackfillIntervalMs = 12u * 60u * 60u * 1000u;
 constexpr uint32_t kFirstFetchDelayMs = 20000u;
 constexpr int kAnnounceHour = 10;
 constexpr int kAnnounceMinute = 35;
@@ -35,9 +39,28 @@ tariff::TariffCatalogRates TariffHubService::catalog() const {
   return catalog_;
 }
 
+const tariff::TempoDayStore& TariffHubService::tempoDays() const {
+  return tempoDays_;
+}
+
+uint32_t TariffHubService::tempoDaysFetchedAt() const {
+  return tempoDaysFetchedAt_;
+}
+
+bool TariffHubService::writeTempoCalendarJson(char* out, size_t capacity) {
+  return tariff::TempoCalendarJson::write(tempoDays_, tempoDaysFetchedAt_, tempo_.source, out,
+                                          capacity);
+}
+
+char* TariffHubService::jsonScratch(size_t& capacity) {
+  capacity = sizeof(body_);
+  return body_;
+}
+
 void TariffHubService::requestRefresh() {
   refreshRequested_ = true;
   nextRefreshMs_ = 0;
+  lastBackfillMs_ = 0;
 }
 
 void TariffHubService::setPowerKva(int powerKva) {
@@ -99,7 +122,13 @@ void TariffHubService::loop(uint32_t nowMs, uint32_t epochUtc, bool wifiUp) {
   if (!due && !announceRetry) {
     return;
   }
-  refreshNow(epochUtc);
+  const bool includeBackfill =
+      refreshRequested_ || lastBackfillMs_ == 0 ||
+      static_cast<int32_t>(nowMs - lastBackfillMs_) >= static_cast<int32_t>(kBackfillIntervalMs);
+  refreshNow(epochUtc, includeBackfill && !announceRetry);
+  if (includeBackfill && !announceRetry) {
+    lastBackfillMs_ = nowMs;
+  }
   refreshRequested_ = false;
   lastRefreshMs_ = nowMs;
   nextRefreshMs_ = nowMs + kRefreshIntervalMs;
@@ -111,7 +140,7 @@ void TariffHubService::loop(uint32_t nowMs, uint32_t epochUtc, bool wifiUp) {
   }
 }
 
-void TariffHubService::refreshNow(uint32_t epochUtc) {
+void TariffHubService::refreshNow(uint32_t epochUtc, bool includeBackfill) {
   Serial.println("tariff: refresh");
   tariff::TempoStatus nextTempo = tempo_;
   tariff::TariffCatalogRates nextCatalog = catalog_;
@@ -149,6 +178,11 @@ void TariffHubService::refreshNow(uint32_t epochUtc) {
       nextCatalog.effectiveFrom, tariff::TariffEffectiveDate::kOfficialIso);
   tempo_ = nextTempo;
   catalog_ = nextCatalog;
+  if (includeBackfill) {
+    runCalendarBackfill(epochUtc);
+  } else {
+    overlayLiveTempoDays();
+  }
 }
 
 bool TariffHubService::fetchCalendrier(uint32_t epochUtc, tariff::TempoStatus& tempo,
@@ -239,6 +273,42 @@ bool TariffHubService::fetchOpenDpe(uint32_t epochUtc, tariff::TariffCatalogRate
   }
   (void)epochUtc;
   return true;
+}
+
+void TariffHubService::overlayLiveTempoDays() {
+  if (tempo_.todayDate[0] != '\0' && tempo_.today != tariff::TempoColor::Unknown) {
+    const int day = tariff::TariffEffectiveDate::toYyyymmdd(tempo_.todayDate);
+    tempoDays_.upsert(day, tempo_.today, false);
+  }
+  if (tempo_.tomorrowDate[0] != '\0' && tempo_.tomorrow != tariff::TempoColor::Unknown) {
+    const int day = tariff::TariffEffectiveDate::toYyyymmdd(tempo_.tomorrowDate);
+    tempoDays_.upsert(day, tempo_.tomorrow, false);
+  }
+}
+
+void TariffHubService::runCalendarBackfill(uint32_t epochUtc) {
+  char url[160] = {};
+  body_[0] = '\0';
+  tariff::buildHttpsUrl(url, sizeof(url), "www.calendrier-tempo.fr", "/api/history?days=400");
+  if (!http_.getJson(url, body_, sizeof(body_))) {
+    overlayLiveTempoDays();
+    return;
+  }
+  backfillScratch_.clear();
+  if (!tariff::CalendrierHistoryParser::parse(body_, backfillScratch_)) {
+    overlayLiveTempoDays();
+    return;
+  }
+  body_[0] = '\0';
+  tariff::buildHttpsUrl(url, sizeof(url), "www.calendrier-tempo.fr", "/api/predictions");
+  if (http_.getJson(url, body_, sizeof(body_))) {
+    tariff::CalendrierPredictionsParser::parse(body_, backfillScratch_);
+  }
+  tempoDays_.replaceFrom(backfillScratch_);
+  if (epochUtc != 0) {
+    tempoDaysFetchedAt_ = epochUtc;
+  }
+  overlayLiveTempoDays();
 }
 
 }  // namespace wattcycle::panel

@@ -178,6 +178,11 @@ $HubSources = @(
     "src\hub_common\Tariff\TempoColorCodec.cpp",
     "src\hub_common\Tariff\CalendrierTempoParser.cpp",
     "src\hub_common\Tariff\CalendrierHpHcParse.cpp",
+    "src\hub_common\Tariff\CalendrierDayArrayParse.cpp",
+    "src\hub_common\Tariff\CalendrierHistoryParser.cpp",
+    "src\hub_common\Tariff\CalendrierPredictionsParser.cpp",
+    "src\hub_common\Tariff\TempoDayStore.cpp",
+    "src\hub_common\Tariff\TempoCalendarJson.cpp",
     "src\hub_common\Tariff\ApiCouleurTempoParser.cpp",
     "src\hub_common\Tariff\OpenDpeTrvParser.cpp",
     "src\hub_common\Tariff\OpenDpeBlockLocate.cpp",
@@ -261,7 +266,8 @@ $CommonInclude = (($Repo -replace '\\', '/') + "/src/common")
 $HubInclude = (($Repo -replace '\\', '/') + "/src/hub_common")
 $RxInclude = (($Repo -replace '\\', '/') + "/src/hub_m5_wattcycle")
 $CamInclude = "$StageInclude/ov02c10"
-$Flags = "-I$StageInclude -I$CamInclude -I$CommonInclude -I$HubInclude -I$RxInclude -DLV_CONF_INCLUDE_SIMPLE"
+# loopTask default ~8 KiB; WiFiClientSecure + tariff refresh need more headroom.
+$Flags = "-I$StageInclude -I$CamInclude -I$CommonInclude -I$HubInclude -I$RxInclude -DLV_CONF_INCLUDE_SIMPLE -DARDUINO_LOOP_STACK_SIZE=24576"
 $LinkFlags = "-Wl,--wrap=esp_cam_sensor_detect_get_array -Wl,--wrap=esp_ipa_pipeline_get_config"
 & $Cli compile --fqbn $Fqbn --build-path $Build `
     --build-property "compiler.c.extra_flags=$Flags" `

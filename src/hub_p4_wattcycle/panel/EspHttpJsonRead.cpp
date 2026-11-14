@@ -13,6 +13,11 @@ bool espHttpReadBody(HTTPClient& http, char* body, size_t capacity) {
   if (stream == nullptr) {
     return false;
   }
+  const int contentLength = http.getSize();
+  if (contentLength > 0 && static_cast<size_t>(contentLength) >= capacity) {
+    body[0] = '\0';
+    return false;
+  }
   size_t used = 0;
   int stalls = 0;
   while (http.connected() && used + 1 < capacity) {
@@ -34,6 +39,11 @@ bool espHttpReadBody(HTTPClient& http, char* body, size_t capacity) {
     used += static_cast<size_t>(got);
   }
   body[used] = '\0';
+  // Fail closed: truncated JSON must not look like a successful catalog/calendar body.
+  if (used + 1 >= capacity && stream->available() > 0) {
+    body[0] = '\0';
+    return false;
+  }
   return used > 0;
 }
 

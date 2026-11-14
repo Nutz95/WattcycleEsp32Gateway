@@ -2,6 +2,7 @@
 
 #include "Auth/IAuthSessionService.h"
 #include "Auth/IGuestAccess.h"
+#include "HttpApi/HttpReadDecision.h"
 #include "Tariff/ITariffHub.h"
 
 #include <WebServer.h>
@@ -20,9 +21,12 @@ class TariffHttp {
  private:
   void handleTempoGet();
   void handleCatalogGet();
+  void handleCalendarGet();
   void handleRefreshPost();
   void applyPowerKvaArg();
+  HttpReadDecision readDecision();
   bool allowTempoRead();
+  bool allowReportsTariffRead();
   bool requireSignedIn();
 
   WebServer& server_;

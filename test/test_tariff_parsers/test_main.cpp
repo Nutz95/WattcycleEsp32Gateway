@@ -4,10 +4,13 @@ extern "C" void setUp(void) {}
 extern "C" void tearDown(void) {}
 
 #include "Tariff/ApiCouleurTempoParser.h"
+#include "Tariff/CalendrierHistoryParser.h"
+#include "Tariff/CalendrierPredictionsParser.h"
 #include "Tariff/CalendrierTempoParser.h"
 #include "Tariff/OpenDpeTrvParser.h"
 #include "Tariff/TariffEffectiveDate.h"
 #include "Tariff/TempoColorCodec.h"
+#include "Tariff/TempoDayStore.h"
 #include "Tariff/TrvBleuOfficialRates.h"
 
 void test_tempo_color_codec() {
@@ -122,6 +125,38 @@ void test_official_trv_6_kva() {
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 15.80f, rates.tempoFeePerMonth);
 }
 
+void test_calendrier_history_backfill() {
+  const char* json =
+      "{\"status\":\"ok\",\"history\":["
+      "{\"date\":\"2025-11-13\",\"couleur_reelle\":\"ROUGE\"},"
+      "{\"date\":\"2026-11-13\",\"couleur_reelle\":\"BLEU\"}]}";
+  wattcycle::tariff::TempoDayStore store;
+  TEST_ASSERT_TRUE(wattcycle::tariff::CalendrierHistoryParser::parse(json, store));
+  TEST_ASSERT_EQUAL(2, static_cast<int>(store.size()));
+  wattcycle::tariff::TempoDayEntry row = {};
+  TEST_ASSERT_TRUE(store.find(20251113, row));
+  TEST_ASSERT_EQUAL(static_cast<int>(wattcycle::tariff::TempoColor::Red), static_cast<int>(row.color));
+  TEST_ASSERT_FALSE(row.predicted);
+  TEST_ASSERT_TRUE(store.find(20261113, row));
+  TEST_ASSERT_EQUAL(static_cast<int>(wattcycle::tariff::TempoColor::Blue), static_cast<int>(row.color));
+}
+
+void test_calendrier_predictions_confirmed_vs_predicted() {
+  const char* json =
+      "{\"status\":\"ok\",\"predictions\":["
+      "{\"date\":\"2026-11-13\",\"couleur_predite\":\"BLEU\",\"confirmed\":true},"
+      "{\"date\":\"2026-11-20\",\"couleur_predite\":\"BLANC\",\"confirmed\":false}]}";
+  wattcycle::tariff::TempoDayStore store;
+  TEST_ASSERT_TRUE(wattcycle::tariff::CalendrierPredictionsParser::parse(json, store));
+  wattcycle::tariff::TempoDayEntry row = {};
+  TEST_ASSERT_TRUE(store.find(20261113, row));
+  TEST_ASSERT_FALSE(row.predicted);
+  TEST_ASSERT_TRUE(store.find(20261120, row));
+  TEST_ASSERT_TRUE(row.predicted);
+  TEST_ASSERT_EQUAL(static_cast<int>(wattcycle::tariff::TempoColor::White),
+                    static_cast<int>(row.color));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_tempo_color_codec);
@@ -132,5 +167,7 @@ int main(int, char**) {
   RUN_TEST(test_open_dpe_accepts_current_grid);
   RUN_TEST(test_official_trv_aug_2026);
   RUN_TEST(test_official_trv_6_kva);
+  RUN_TEST(test_calendrier_history_backfill);
+  RUN_TEST(test_calendrier_predictions_confirmed_vs_predicted);
   return UNITY_END();
 }
