@@ -11,20 +11,24 @@
 
   function render(tariffConfig) {
     const host = document.getElementById("reportsCompareHost");
-    if (!host || !global.WattcycleSubscriptionCompare) {
+    if (
+      !host ||
+      !global.WattcycleSubscriptionCompareRows ||
+      !global.WattcycleSubscriptionCompareTable
+    ) {
       return;
     }
     if (!tariffConfig || !lastPlugDays) {
       host.textContent = "Chargez une période (Refresh) pour comparer.";
       return;
     }
-    const result = global.WattcycleSubscriptionCompare.compare(
+    const result = global.WattcycleSubscriptionCompareRows.compare(
       tariffConfig,
       lastPlugDays,
       lastPeriodId,
       lastDayCount
     );
-    global.WattcycleSubscriptionCompare.renderTable(host, result);
+    global.WattcycleSubscriptionCompareTable.renderTable(host, result);
   }
 
   global.WattcycleReportsComparePanel = {

@@ -18,11 +18,13 @@ function loadSandbox() {
     "tariffProviderDefaults.js",
     "subscriptionMigrate.js",
     "tariffTimeUtils.js",
+    "tariffPricingResult.js",
     "tariffPricingResolve.js",
     "tariffPriceAt.js",
     "costing.js",
     "subscriptionFeeProrata.js",
-    "subscriptionCompare.js",
+    "subscriptionCompareRows.js",
+    "subscriptionCompareTable.js",
   ];
   for (const file of files) {
     const code = fs.readFileSync(path.join(here, file), "utf8");
@@ -44,7 +46,7 @@ test("compare marks unavailable when catalog missing", () => {
   const cfg = sandbox.WattcycleSubscriptionMigrate.defaultSubscriptionConfig();
   cfg.activeId = "trv_base";
   cfg.enabled.trv_base = true;
-  const result = sandbox.WattcycleSubscriptionCompare.compare(cfg, [], "month", 30);
+  const result = sandbox.WattcycleSubscriptionCompareRows.compare(cfg, [], "month", 30);
   const base = result.rows.find(function (r) {
     return r.profileId === "trv_base";
   });
@@ -77,7 +79,7 @@ test("compare manual vs base with fees", () => {
       },
     ],
   };
-  const result = sandbox.WattcycleSubscriptionCompare.compare(cfg, [plugDay], "month", 30);
+  const result = sandbox.WattcycleSubscriptionCompareRows.compare(cfg, [plugDay], "month", 30);
   const manual = result.rows.find(function (r) {
     return r.profileId === "manual_hphc";
   });

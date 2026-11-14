@@ -49,23 +49,6 @@
     if (el) el.textContent = text;
   }
 
-  function bandWh(equip, bandName) {
-    return global.WattcycleReportsPlugCharts.bandWh(equip, bandName);
-  }
-
-  function bandCost(equip, bandName) {
-    if (!equip || !equip.byBand) return 0;
-    const target = String(bandName).toUpperCase();
-    let total = 0;
-    Object.keys(equip.byBand).forEach(function (name) {
-      const upper = String(name).toUpperCase();
-      if (upper === target || upper.endsWith("-" + target)) {
-        total += equip.byBand[name].cost || 0;
-      }
-    });
-    return total;
-  }
-
   function redrawActiveCharts() {
     if (activePanel === "flow" && lastFlow) {
       lastEcoCost = global.WattcycleReportsFlowCharts.renderFlowCharts(
@@ -134,34 +117,14 @@
     if (activePanel === "plugs") {
       global.WattcycleReportsPlugCharts.render(roll, cost, currency);
     }
-    const tbody = document.querySelector("#reportsPlugTable tbody");
-    if (!tbody) return;
-    tbody.innerHTML = "";
-    (roll.plugs || []).forEach(function (plug) {
-      const equip = cost.byEquipment["plug:" + plug.id] || { wh: 0, cost: 0, byBand: {} };
-      const wh = Number.isFinite(equip.wh) && equip.wh > 0 ? equip.wh : plug.wh;
-      const avg = wh > 0 ? equip.cost / (wh / 1000) : NaN;
-      const tr = document.createElement("tr");
-      tr.innerHTML =
-        "<td>" +
-        (plug.name || plug.id) +
-        "</td><td>" +
-        fmtWh(wh) +
-        "</td><td>" +
-        fmtWh(bandWh(equip, "HP")) +
-        "</td><td>" +
-        fmtWh(bandWh(equip, "HC")) +
-        "</td><td>" +
-        fmtCost(bandCost(equip, "HP"), currency) +
-        "</td><td>" +
-        fmtCost(bandCost(equip, "HC"), currency) +
-        "</td><td>" +
-        fmtCost(equip.cost, currency) +
-        "</td><td>" +
-        (Number.isFinite(avg) ? avg.toFixed(3) : "—") +
-        "</td>";
-      tbody.appendChild(tr);
-    });
+    global.WattcycleReportsPlugTable.fill(
+      document.querySelector("#reportsPlugTable tbody"),
+      roll,
+      cost,
+      currency,
+      fmtWh,
+      fmtCost
+    );
   }
 
   function setLoading(active, done, total, message) {
@@ -226,6 +189,29 @@
     }
   }
 
+  function makeProgressTick(totalSteps, fromLabel, toLabel) {
+    let doneSteps = 0;
+    return function (kind) {
+      doneSteps += 1;
+      setLoading(
+        true,
+        doneSteps,
+        totalSteps,
+        "Loading " +
+          kind +
+          "… " +
+          doneSteps +
+          "/" +
+          totalSteps +
+          " (" +
+          fromLabel +
+          " → " +
+          toLabel +
+          ")"
+      );
+    };
+  }
+
   async function refresh() {
     if (loading) return;
     const periodEl = document.getElementById("reportsPeriod");
@@ -243,95 +229,33 @@
     const fromLabel = global.WattcycleDateFormat.ymdToDmy(bounds.from);
     const toLabel = global.WattcycleDateFormat.ymdToDmy(bounds.to);
     const totalSteps = Math.max(1, bounds.days.length * 2);
-    let doneSteps = 0;
     setLoading(
       true,
       0,
       totalSteps,
       "Loading " + bounds.days.length + " day(s) " + fromLabel + " → " + toLabel + "…"
     );
-    function tick(kind) {
-      doneSteps += 1;
-      setLoading(
-        true,
-        doneSteps,
-        totalSteps,
-        "Loading " + kind + "… " + doneSteps + "/" + totalSteps +
-          " (" + fromLabel + " → " + toLabel + ")"
-      );
-    }
+    const tick = makeProgressTick(totalSteps, fromLabel, toLabel);
     try {
-      const packDays = await global.WattcycleReportsPeriod.mapPool(
-        bounds.days,
-        3,
-        async function (date) {
-          const day = await fetchPackDay(date);
-          tick("pack");
-          return day;
-        }
+      const loaded = await global.WattcycleReportsPeriodLoad.loadPeriodDays(
+        bounds,
+        fetchPackDay,
+        fetchPlugDay,
+        tick
       );
-      const plugDays = await global.WattcycleReportsPeriod.mapPool(
-        bounds.days,
-        3,
-        async function (date) {
-          const day = await fetchPlugDay(date);
-          tick("plugs");
-          return day;
-        }
-      );
-      const packRoll = global.WattcycleReportsPeriod.sumPackDays(packDays);
-      const plugRoll = global.WattcycleReportsPeriod.sumPlugDays(plugDays);
-      const flowCost = global.WattcycleReportsCosting.emptyBuckets();
-      const ecoCost = global.WattcycleReportsCosting.emptyBuckets();
-      const plugCost = global.WattcycleReportsCosting.emptyBuckets();
-      const blocked = pricingBlockedMessage();
-      if (!blocked) {
-        packDays.forEach(function (day) {
-          if (!day) return;
-          global.WattcycleReportsCosting.mergeBuckets(
-            flowCost,
-            global.WattcycleReportsCosting.costPackDay(pricingConfig(), day)
-          );
-          global.WattcycleReportsCosting.mergeBuckets(
-            ecoCost,
-            global.WattcycleReportsCosting.costEcoDay(pricingConfig(), day)
-          );
-        });
-        plugDays.forEach(function (day) {
-          if (!day) return;
-          global.WattcycleReportsCosting.mergeBuckets(
-            plugCost,
-            global.WattcycleReportsCosting.costPlugDay(pricingConfig(), day)
-          );
-        });
-      }
-      let pricedWh = 0;
-      (plugRoll.plugs || []).forEach(function (plug) {
-        const equip = plugCost.byEquipment["plug:" + plug.id];
-        if (equip && equip.wh > 0) {
-          plug.wh = equip.wh;
-        }
-        pricedWh += plug.wh || 0;
-      });
-      plugRoll.totalWh = pricedWh;
       lastPeriodId = periodEl.value;
-      global.WattcycleReportsComparePanel.notePeriod(
-        plugDays,
-        periodEl.value,
-        bounds.days.length
-      );
-      renderFlow(packRoll, flowCost, ecoCost);
-      renderPlugs(plugRoll, plugCost);
-      global.WattcycleReportsComparePanel.render(tariffConfig);
-      const loaded = packDays.filter(Boolean).length;
-      const pricingNote = blocked ? " Costing blocked: " + blocked : "";
-      setLoading(
-        false,
-        totalSteps,
-        totalSteps,
-        "Loaded " + loaded + "/" + bounds.days.length + " pack days; plugs " +
-          plugDays.filter(Boolean).length + "/" + bounds.days.length + "." + pricingNote
-      );
+      const message = global.WattcycleReportsPeriodPaint.paintLoadedPeriod({
+        packDays: loaded.packDays,
+        plugDays: loaded.plugDays,
+        pricingConfig: pricingConfig(),
+        blocked: pricingBlockedMessage(),
+        periodId: periodEl.value,
+        dayCount: bounds.days.length,
+        tariffConfig: tariffConfig,
+        renderFlow: renderFlow,
+        renderPlugs: renderPlugs,
+      });
+      setLoading(false, totalSteps, totalSteps, message);
     } catch (error) {
       setLoading(false, 0, 1, "Load failed: " + (error && error.message ? error.message : "error"));
     }
