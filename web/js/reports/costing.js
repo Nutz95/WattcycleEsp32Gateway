@@ -1,16 +1,5 @@
 (function (global) {
-  function parseHm(text) {
-    const parts = String(text || "0:0").split(":");
-    const h = Number(parts[0]) || 0;
-    const m = Number(parts[1]) || 0;
-    return h * 60 + m;
-  }
-
-  function inInterval(minute, start, end) {
-    if (start === end) return true;
-    if (start < end) return minute >= start && minute < end;
-    return minute >= start || minute < end;
-  }
+  const time = global.WattcycleTariffTimeUtils;
 
   function windowMatchesDate(windowCfg, dateYmd) {
     const from = String(windowCfg.from || "01-01");
@@ -46,9 +35,9 @@
         }
         const intervals = band.intervals || [];
         for (let i = 0; i < intervals.length; i += 1) {
-          const start = parseHm(intervals[i].start);
-          const end = parseHm(intervals[i].end);
-          if (inInterval(minute, start, end)) {
+          const start = time.parseHm(intervals[i].start);
+          const end = time.parseHm(intervals[i].end);
+          if (time.inInterval(minute, start, end)) {
             return band;
           }
         }
@@ -258,8 +247,8 @@
     Object.keys(buckets.byBand || {}).forEach(function (name) {
       const upper = String(name).toUpperCase();
       const wh = buckets.byBand[name].wh || 0;
-      if (upper === "HC") hcWh += wh;
-      if (upper === "HP") hpWh += wh;
+      if (upper === "HC" || upper.endsWith("-HC")) hcWh += wh;
+      if (upper === "HP" || upper.endsWith("-HP")) hpWh += wh;
     });
     const savings = (hcWh / 1000) * (rates.hp - rates.hc);
     const costIfAllHp = (buckets.totalWh / 1000) * rates.hp;

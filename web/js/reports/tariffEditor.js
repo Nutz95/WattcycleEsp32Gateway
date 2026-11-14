@@ -49,13 +49,6 @@
     const d = global.WattcycleTariffDom;
 
     root.appendChild(d.el("h3", null, "Récapitulatif"));
-    root.appendChild(
-      d.el(
-        "p",
-        "hint",
-        "Synthèse de l’actif et du profil manuel. Enregistrer = IndexedDB. Catalogue / Tempo = Sync hub (Providers)."
-      )
-    );
     const summaryHost = d.el("div", "tariff-summary");
     summaryHost.setAttribute("data-tariff-summary", "1");
     root.appendChild(summaryHost);

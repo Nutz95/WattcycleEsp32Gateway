@@ -70,11 +70,14 @@
       },
       tempoCalendar: {
         byDate: {},
+        predicted: {},
         today: null,
         tomorrow: null,
         remaining: null,
         fetchedAt: null,
         source: null,
+        calendarFetchedAt: null,
+        calendarSource: null,
       },
     };
   }
@@ -131,22 +134,11 @@
     return out;
   }
 
-  /// Shape expected by costing.js today: { currency, windows }.
-  function costingView(config) {
-    const cfg = migrate(config);
-    const manual = cfg.profiles.manual_hphc;
-    return {
-      currency: cfg.currency || "EUR",
-      windows: clone((manual && manual.windows) || defaultManualWindows()),
-    };
-  }
-
   global.WattcycleSubscriptionMigrate = {
     defaultSubscriptionConfig: defaultSubscriptionConfig,
     defaultManualWindows: defaultManualWindows,
     emptyCatalogProfile: emptyCatalogProfile,
     isLegacyConfig: isLegacyConfig,
     migrate: migrate,
-    costingView: costingView,
   };
 })(window);

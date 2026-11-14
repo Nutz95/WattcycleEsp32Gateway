@@ -164,3 +164,67 @@
   max-height: 16rem;
   overflow: auto;
 }
+.tempo-cal-panel {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+.tempo-cal-host {
+  display: grid;
+  gap: 0.55rem;
+  max-height: 28rem;
+  overflow: auto;
+  padding: 0.45rem 0.2rem;
+}
+.tempo-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.tempo-cal-month {
+  display: grid;
+  gap: 0.2rem;
+}
+.tempo-cal-month-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.tempo-cal-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.18rem;
+}
+.tempo-cal-dots.is-prior {
+  opacity: 0.55;
+}
+.tempo-cal-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #64748b;
+  display: inline-block;
+}
+.tempo-cal-dot.is-tempo-blue { background: #3b82f6; }
+.tempo-cal-dot.is-tempo-white {
+  background: #e5e7eb;
+  box-shadow: inset 0 0 0 1px #94a3b8;
+}
+.tempo-cal-dot.is-tempo-red { background: #ef4444; }
+.tempo-cal-dot.is-tempo-unknown { background: #475569; }
+.tempo-cal-dot.is-predicted {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  background: transparent !important;
+  border: 1px solid #93c5fd;
+}
+.tempo-cal-dot.is-gap {
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.25;
+}
+.data-table tr.is-active-profile td {
+  background: rgba(62, 207, 142, 0.08);
+}

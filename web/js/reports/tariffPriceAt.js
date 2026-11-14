@@ -1,17 +1,8 @@
 (function (global) {
+  const time = global.WattcycleTariffTimeUtils;
+
   function finiteRate(value) {
     return value != null && value !== "" && Number.isFinite(Number(value));
-  }
-
-  function parseHm(text) {
-    const parts = String(text || "0:0").split(":");
-    return (Number(parts[0]) || 0) * 60 + (Number(parts[1]) || 0);
-  }
-
-  function inInterval(minute, start, end) {
-    if (start === end) return true;
-    if (start < end) return minute >= start && minute < end;
-    return minute >= start || minute < end;
   }
 
   /// Tempo day key for an instant: day rolls at 06:00 in the given IANA zone.
@@ -50,26 +41,8 @@
     );
   }
 
-  function localMinute(epochMs, timeZone) {
-    const fmt = new Intl.DateTimeFormat("en-GB", {
-      timeZone: timeZone || "Europe/Paris",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-    const parts = fmt.formatToParts(new Date(epochMs));
-    const map = {};
-    parts.forEach(function (p) {
-      map[p.type] = p.value;
-    });
-    return Number(map.hour) * 60 + Number(map.minute);
-  }
-
-  function isHcMinute(minute, hcStart, hcEnd) {
-    return inInterval(minute, parseHm(hcStart || "22:00"), parseHm(hcEnd || "06:00"));
-  }
-
   /// Resolve €/kWh + band name for a profile at epochMs. Null when incomplete.
+  /// Band names stay canonical HP/HC/Base so charts and savings aggregate correctly.
   function priceAt(profileId, config, epochMs) {
     const cfg = global.WattcycleSubscriptionMigrate.migrate(config);
     const tz = cfg.timezone || "Europe/Paris";
@@ -89,10 +62,10 @@
       if (!finiteRate(prof.hp) || !finiteRate(prof.hc)) return null;
       const preset = global.WattcycleHcPresets.findPreset(cfg.hcPresetId);
       const intervals = (preset && preset.intervals) || [{ start: "22:00", end: "06:00" }];
-      const minute = localMinute(epochMs, tz);
+      const minute = time.localMinute(epochMs, tz);
       let hc = false;
       intervals.forEach(function (iv) {
-        if (isHcMinute(minute, iv.start, iv.end)) hc = true;
+        if (time.isHcMinute(minute, iv.start, iv.end)) hc = true;
       });
       return {
         band: hc ? "HC" : "HP",
@@ -107,16 +80,19 @@
       const key = tempoDateKey(epochMs, tz);
       const color = (cal.byDate && cal.byDate[key]) || null;
       if (!color) {
-        return { band: "Tempo?", euroPerKwh: 0, incomplete: true };
+        return { band: "Tempo?", euroPerKwh: 0, color: null, incomplete: true };
       }
       const row = rates[color];
-      if (!row) return { band: "Tempo?", euroPerKwh: 0, incomplete: true };
-      const minute = localMinute(epochMs, tz);
-      const hc = isHcMinute(minute, "22:00", "06:00");
+      if (!row) return { band: "Tempo?", euroPerKwh: 0, color: color, incomplete: true };
+      const minute = time.localMinute(epochMs, tz);
+      const hc = time.isHcMinute(minute, "22:00", "06:00");
       const rate = hc ? row.hc : row.hp;
-      if (!finiteRate(rate)) return { band: "Tempo?", euroPerKwh: 0, incomplete: true };
+      if (!finiteRate(rate)) {
+        return { band: "Tempo?", euroPerKwh: 0, color: color, incomplete: true };
+      }
       return {
-        band: color + (hc ? "-HC" : "-HP"),
+        band: hc ? "HC" : "HP",
+        color: color,
         euroPerKwh: Number(rate),
         incomplete: false,
       };

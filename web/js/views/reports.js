@@ -2,6 +2,11 @@
   let bound = false;
   let loading = false;
   let tariffConfig = null;
+  let lastFlow = null;
+  let lastPlugs = null;
+  let lastEcoCost = null;
+  let lastPeriodId = "month";
+  let activePanel = "flow";
 
   function pricingConfig() {
     return global.WattcycleTariffStore.costingView(tariffConfig);
@@ -14,10 +19,6 @@
     }
     return null;
   }
-  let lastFlow = null;
-  let lastPlugs = null;
-  let lastEcoCost = null;
-  let activePanel = "flow";
 
   function activatePanel(name) {
     activePanel = name;
@@ -27,11 +28,8 @@
     document.querySelectorAll("[data-reports-panel]").forEach(function (panel) {
       panel.hidden = panel.getAttribute("data-reports-panel") !== name;
     });
-    // Hidden canvases get width 0 — redraw after the panel is visible.
     global.requestAnimationFrame(function () {
-      global.requestAnimationFrame(function () {
-        redrawActiveCharts();
-      });
+      global.requestAnimationFrame(redrawActiveCharts);
     });
   }
 
@@ -52,115 +50,37 @@
   }
 
   function bandWh(equip, bandName) {
-    if (!equip || !equip.byBand) return 0;
-    const upper = String(bandName).toUpperCase();
-    let total = 0;
-    Object.keys(equip.byBand).forEach(function (name) {
-      if (String(name).toUpperCase() === upper) total += equip.byBand[name].wh || 0;
-    });
-    return total;
+    return global.WattcycleReportsPlugCharts.bandWh(equip, bandName);
   }
 
   function bandCost(equip, bandName) {
     if (!equip || !equip.byBand) return 0;
-    const upper = String(bandName).toUpperCase();
+    const target = String(bandName).toUpperCase();
     let total = 0;
     Object.keys(equip.byBand).forEach(function (name) {
-      if (String(name).toUpperCase() === upper) total += equip.byBand[name].cost || 0;
+      const upper = String(name).toUpperCase();
+      if (upper === target || upper.endsWith("-" + target)) {
+        total += equip.byBand[name].cost || 0;
+      }
     });
     return total;
   }
 
   function redrawActiveCharts() {
     if (activePanel === "flow" && lastFlow) {
-      renderFlowCharts(lastFlow.roll, lastFlow.cost);
+      lastEcoCost = global.WattcycleReportsFlowCharts.renderFlowCharts(
+        lastFlow.roll,
+        pricingConfig(),
+        lastPeriodId
+      );
     }
     if (activePanel === "plugs" && lastPlugs) {
-      renderPlugCharts(lastPlugs.roll, lastPlugs.cost);
+      const currency = (tariffConfig && tariffConfig.currency) || "EUR";
+      global.WattcycleReportsPlugCharts.render(lastPlugs.roll, lastPlugs.cost, currency);
     }
-  }
-
-  function bucketsToHpHc(buckets) {
-    const hp = bandWh({ byBand: buckets.byBand }, "HP");
-    const hc = bandWh({ byBand: buckets.byBand }, "HC");
-    const other = Math.max(0, (buckets.totalWh || 0) - hp - hc);
-    return { HP: hp, HC: hc, other: other };
-  }
-
-  function renderFlowCharts(roll, cost) {
-    const currency = (tariffConfig && tariffConfig.currency) || "EUR";
-    const daily = (roll.days || []).filter(Boolean);
-    // Stack Eco AC-in Wh by tariff band (same HP/HC colours as plugs).
-    const cats = daily.map(function (day) {
-      const ecoBuckets = global.WattcycleReportsCosting.costEcoDay(pricingConfig(), day);
-      return {
-        label: global.WattcycleDateFormat.ymdToDmy(day.date).slice(0, 5),
-        values: bucketsToHpHc(ecoBuckets),
-      };
-    });
-    global.WattcycleReportsBars.drawCategoryBars(
-      document.getElementById("chartRepFlowBars"),
-      cats,
-      {
-        bands: ["HP", "HC", "other"],
-        bandColors: { HP: "#f0b429", HC: "#60a5fa", other: "#94a3b8" },
-        legend: true,
-        emptyLabel: "No Eco AC-in energy",
-      }
-    );
-    // Pie: Eco cost share by band (not pack+solar total).
-    const ecoRoll = global.WattcycleReportsCosting.emptyBuckets();
-    daily.forEach(function (day) {
-      global.WattcycleReportsCosting.mergeBuckets(
-        ecoRoll,
-        global.WattcycleReportsCosting.costEcoDay(pricingConfig(), day)
-      );
-    });
-    const pieSource = ecoRoll.totalWh > 0 ? ecoRoll : cost;
-    const slices = Object.keys(pieSource.byBand).map(function (name) {
-      return { label: name, value: pieSource.byBand[name].cost };
-    });
-    global.WattcycleReportsPie.drawPie(document.getElementById("chartRepFlowPie"), slices, {
-      unit: " " + currency,
-      digits: 2,
-      emptyLabel: "No priced energy",
-    });
-  }
-
-  function renderPlugCharts(roll, cost) {
-    const currency = (tariffConfig && tariffConfig.currency) || "EUR";
-    const cats = (roll.plugs || []).map(function (plug) {
-      const equip = cost.byEquipment["plug:" + plug.id] || { byBand: {} };
-      return {
-        label: plug.name || plug.id,
-        values: {
-          HP: bandWh(equip, "HP"),
-          HC: bandWh(equip, "HC"),
-          other: Math.max(
-            0,
-            (equip.wh || plug.wh || 0) - bandWh(equip, "HP") - bandWh(equip, "HC")
-          ),
-        },
-      };
-    });
-    global.WattcycleReportsBars.drawCategoryBars(
-      document.getElementById("chartRepPlugBars"),
-      cats,
-      {
-        bands: ["HP", "HC", "other"],
-        bandColors: { HP: "#f0b429", HC: "#60a5fa", other: "#94a3b8" },
-        legend: true,
-        emptyLabel: "No plug energy",
-      }
-    );
-    const slices = (roll.plugs || []).map(function (plug) {
-      return { label: plug.name || plug.id, value: plug.wh };
-    });
-    global.WattcycleReportsPie.drawPie(document.getElementById("chartRepPlugPie"), slices, {
-      unit: " Wh",
-      digits: 0,
-      emptyLabel: "No plug energy",
-    });
+    if (activePanel === "compare") {
+      global.WattcycleReportsComparePanel.render(tariffConfig);
+    }
   }
 
   function renderFlow(roll, cost, ecoCost) {
@@ -185,14 +105,17 @@
     setText(
       "repEcoSavings",
       !blocked && Number.isFinite(savings.savings)
-        ? fmtCost(savings.savings, currency) +
-            " (HC " +
-            fmtWh(savings.hcWh) +
-            ")"
+        ? fmtCost(savings.savings, currency) + " (HC " + fmtWh(savings.hcWh) + ")"
         : "—"
     );
     setText("repFlowCost", blocked ? "—" : fmtCost(cost.totalCost, currency));
-    if (activePanel === "flow") renderFlowCharts(roll, cost);
+    if (activePanel === "flow") {
+      lastEcoCost = global.WattcycleReportsFlowCharts.renderFlowCharts(
+        roll,
+        pricingConfig(),
+        lastPeriodId
+      );
+    }
   }
 
   function renderPlugs(roll, cost) {
@@ -208,17 +131,15 @@
       "repPlugsSavings",
       !blocked && Number.isFinite(savings.savings) ? fmtCost(savings.savings, currency) : "—"
     );
-    if (activePanel === "plugs") renderPlugCharts(roll, cost);
+    if (activePanel === "plugs") {
+      global.WattcycleReportsPlugCharts.render(roll, cost, currency);
+    }
     const tbody = document.querySelector("#reportsPlugTable tbody");
     if (!tbody) return;
     tbody.innerHTML = "";
     (roll.plugs || []).forEach(function (plug) {
       const equip = cost.byEquipment["plug:" + plug.id] || { wh: 0, cost: 0, byBand: {} };
       const wh = Number.isFinite(equip.wh) && equip.wh > 0 ? equip.wh : plug.wh;
-      const hpW = bandWh(equip, "HP");
-      const hcW = bandWh(equip, "HC");
-      const hpC = bandCost(equip, "HP");
-      const hcC = bandCost(equip, "HC");
       const avg = wh > 0 ? equip.cost / (wh / 1000) : NaN;
       const tr = document.createElement("tr");
       tr.innerHTML =
@@ -227,13 +148,13 @@
         "</td><td>" +
         fmtWh(wh) +
         "</td><td>" +
-        fmtWh(hpW) +
+        fmtWh(bandWh(equip, "HP")) +
         "</td><td>" +
-        fmtWh(hcW) +
+        fmtWh(bandWh(equip, "HC")) +
         "</td><td>" +
-        fmtCost(hpC, currency) +
+        fmtCost(bandCost(equip, "HP"), currency) +
         "</td><td>" +
-        fmtCost(hcC, currency) +
+        fmtCost(bandCost(equip, "HC"), currency) +
         "</td><td>" +
         fmtCost(equip.cost, currency) +
         "</td><td>" +
@@ -384,7 +305,6 @@
           );
         });
       }
-      // Prefer priced Wh on plug rollup totals for consistency with the table.
       let pricedWh = 0;
       (plugRoll.plugs || []).forEach(function (plug) {
         const equip = plugCost.byEquipment["plug:" + plug.id];
@@ -394,8 +314,15 @@
         pricedWh += plug.wh || 0;
       });
       plugRoll.totalWh = pricedWh;
+      lastPeriodId = periodEl.value;
+      global.WattcycleReportsComparePanel.notePeriod(
+        plugDays,
+        periodEl.value,
+        bounds.days.length
+      );
       renderFlow(packRoll, flowCost, ecoCost);
       renderPlugs(plugRoll, plugCost);
+      global.WattcycleReportsComparePanel.render(tariffConfig);
       const loaded = packDays.filter(Boolean).length;
       const pricingNote = blocked ? " Costing blocked: " + blocked : "";
       setLoading(
@@ -425,83 +352,19 @@
     });
     const refreshBtn = document.getElementById("reportsRefreshBtn");
     if (refreshBtn) refreshBtn.addEventListener("click", refresh);
-    const saveBtn = document.getElementById("reportsTariffSaveBtn");
-    if (saveBtn) {
-      saveBtn.addEventListener("click", async function () {
-        const status = document.getElementById("reportsTariffStatus");
-        try {
-          const draft = global.WattcycleTariffEditor
-            ? global.WattcycleTariffEditor.getDraft()
-            : tariffConfig;
-          tariffConfig = await global.WattcycleTariffStore.saveValidated(draft);
-          if (global.WattcycleTariffEditor) {
-            global.WattcycleTariffEditor.setDraft(tariffConfig);
-          }
-          if (status) status.textContent = "Tarifs enregistrés dans ce navigateur.";
-          if (lastFlow) renderFlow(lastFlow.roll, lastFlow.cost, lastEcoCost);
-          if (lastPlugs) renderPlugs(lastPlugs.roll, lastPlugs.cost);
-        } catch (error) {
-          if (status) status.textContent = "Enregistrement refusé : " + error.message;
-        }
-      });
-    }
-    const resetBtn = document.getElementById("reportsTariffResetBtn");
-    if (resetBtn) {
-      resetBtn.addEventListener("click", function () {
-        const defaults = global.WattcycleTariffStore.defaultConfig();
-        if (global.WattcycleTariffEditor) {
-          global.WattcycleTariffEditor.setDraft(defaults);
-        }
-        tariffConfig = defaults;
-        const status = document.getElementById("reportsTariffStatus");
-        if (status) status.textContent = "Défaut rechargé — cliquez Enregistrer pour persister.";
-      });
-    }
-    const exportBtn = document.getElementById("reportsTariffExportBtn");
-    if (exportBtn) {
-      exportBtn.addEventListener("click", function () {
-        const draft = global.WattcycleTariffEditor
-          ? global.WattcycleTariffEditor.getDraft()
-          : tariffConfig || global.WattcycleTariffStore.defaultConfig();
-        try {
-          const clean = global.WattcycleTariffValidate.validateConfig(draft);
-          const blob = new Blob([global.WattcycleTariffStore.exportJson(clean)], {
-            type: "application/json",
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "wattcycle-tariffs.json";
-          a.click();
-          URL.revokeObjectURL(url);
-        } catch (error) {
-          const status = document.getElementById("reportsTariffStatus");
-          if (status) status.textContent = "Export refusé : " + error.message;
-        }
-      });
-    }
-    const importFile = document.getElementById("reportsTariffImportFile");
-    if (importFile) {
-      importFile.addEventListener("change", function () {
-        const file = importFile.files && importFile.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function () {
-          const status = document.getElementById("reportsTariffStatus");
-          try {
-            const parsed = global.WattcycleTariffStore.importJson(String(reader.result || ""));
-            if (global.WattcycleTariffEditor) {
-              global.WattcycleTariffEditor.setDraft(parsed);
-            }
-            tariffConfig = parsed;
-            if (status) status.textContent = "Import OK — cliquez Enregistrer pour persister.";
-          } catch (error) {
-            if (status) status.textContent = "Import refusé : " + error.message;
-          }
-        };
-        reader.readAsText(file);
-      });
-    }
+    global.WattcycleReportsTariffActions.bindTariffActions(
+      function () {
+        return tariffConfig;
+      },
+      function (next) {
+        tariffConfig = next;
+      },
+      function () {
+        if (lastFlow) renderFlow(lastFlow.roll, lastFlow.cost, lastEcoCost);
+        if (lastPlugs) renderPlugs(lastPlugs.roll, lastPlugs.cost);
+        global.WattcycleReportsComparePanel.render(tariffConfig);
+      }
+    );
     loadTariffsIntoUi().then(function () {
       refresh();
     });

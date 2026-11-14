@@ -56,6 +56,41 @@
     }
   }
 
+  const kMaxCachedDays = 400;
+
+  async function pruneOldest(db) {
+    const rows = await new Promise(function (resolve, reject) {
+      const tx = db.transaction(STORE, "readonly");
+      const req = tx.objectStore(STORE).getAll();
+      req.onsuccess = function () {
+        resolve(req.result || []);
+      };
+      req.onerror = function () {
+        reject(req.error);
+      };
+    });
+    if (rows.length <= kMaxCachedDays) {
+      return;
+    }
+    rows.sort(function (a, b) {
+      return (a.savedAt || 0) - (b.savedAt || 0);
+    });
+    const drop = rows.length - kMaxCachedDays;
+    await new Promise(function (resolve, reject) {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      for (let i = 0; i < drop; i += 1) {
+        store.delete(rows[i].key);
+      }
+      tx.oncomplete = function () {
+        resolve();
+      };
+      tx.onerror = function () {
+        reject(tx.error);
+      };
+    });
+  }
+
   async function putRecord(kind, date, etag, gzipBytes) {
     try {
       const db = await openDb();
@@ -76,6 +111,7 @@
           reject(tx.error);
         };
       });
+      await pruneOldest(db);
     } catch (error) {
       // Cache is best-effort.
     }

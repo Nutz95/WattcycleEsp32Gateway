@@ -17,6 +17,7 @@ function loadSandbox() {
     "tariffTimezones.js",
     "tariffProviderDefaults.js",
     "subscriptionMigrate.js",
+    "tariffTimeUtils.js",
     "tariffPricingResolve.js",
     "tariffPriceAt.js",
     "costing.js",
@@ -62,7 +63,8 @@ test("priceAt tempo uses calendar color and HC window", () => {
   const noon = Date.parse("2026-11-13T11:00:00Z"); // 12:00 Paris winter
   const priced = sandbox.WattcycleTariffPriceAt.priceAt("trv_tempo", cfg, noon);
   assert.equal(priced.incomplete, false);
-  assert.equal(priced.band, "red-HP");
+  assert.equal(priced.band, "HP");
+  assert.equal(priced.color, "red");
   assert.equal(priced.euroPerKwh, 0.7295);
 });
 

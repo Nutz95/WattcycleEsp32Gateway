@@ -4,7 +4,6 @@
     <hr class="brand-rule" />
     <p class="page-title">Reports</p>
   </header>
-  <p class="hint">Energy and plug totals from SD day CSVs (gzip + browser cache). Tariffs stay in this browser only.</p>
   <div class="charts-toolbar" id="reportsToolbar">
     <label for="reportsPeriod">Period
       <select id="reportsPeriod" aria-label="Report period">
@@ -27,6 +26,7 @@
   <div class="subtabs" role="tablist" aria-label="Reports panels">
     <button type="button" class="subtab active" data-reports-tab="flow">Energy flow</button>
     <button type="button" class="subtab" data-reports-tab="plugs">Plugs</button>
+    <button type="button" class="subtab" data-reports-tab="compare">Comparatif</button>
     <button type="button" class="subtab" data-reports-tab="tariffs">Tariffs</button>
   </div>
 
@@ -88,8 +88,12 @@
     </div>
   </div>
 
+  <div class="reports-panel" data-reports-panel="compare" hidden>
+    <p class="hint">Coût plugs par abonnement enabled, avec abo €/mois proratisé et écart vs l’actif. Rafraîchir la période pour recalculer.</p>
+    <div id="reportsCompareHost" class="table-wrap"></div>
+  </div>
+
   <div class="reports-panel" data-reports-panel="tariffs" hidden>
-    <p class="hint">Récap + accordéons Abonnements / Providers / Profil manuel. Enregistrer = IndexedDB navigateur. Preset HC = horaires manuels. Actif TRV sans sync hub → costing bloqué (pas de faux prix manuels). Test API navigateur retiré (CORS) — fetch hub en P1.</p>
     <div id="reportsTariffEditor" class="tariff-editor"></div>
     <div class="charts-toolbar">
       <button type="button" id="reportsTariffSaveBtn" class="ghost-btn">Enregistrer</button>

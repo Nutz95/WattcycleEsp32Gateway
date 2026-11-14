@@ -68,6 +68,7 @@
     actions.appendChild(refreshBtn);
     body.appendChild(actions);
     body.appendChild(status);
+    global.WattcycleTariffTempoCalendar.attachButton(body, api);
 
     (cfg.providers || []).forEach(function (provider) {
       const row = d.el("div", "tariff-provider-row");

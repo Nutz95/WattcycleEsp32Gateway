@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+function loadSandbox() {
+  const sandbox = { window: {}, console, Intl };
+  sandbox.window = sandbox;
+  sandbox.global = sandbox;
+  const files = [
+    "subscriptionIds.js",
+    "hcPresets.js",
+    "tariffTimezones.js",
+    "tariffProviderDefaults.js",
+    "subscriptionMigrate.js",
+    "tariffTimeUtils.js",
+    "tariffPricingResolve.js",
+    "tariffPriceAt.js",
+    "costing.js",
+    "subscriptionFeeProrata.js",
+    "subscriptionCompare.js",
+  ];
+  for (const file of files) {
+    const code = fs.readFileSync(path.join(here, file), "utf8");
+    vm.runInNewContext(code, sandbox, { filename: file });
+  }
+  return sandbox;
+}
+
+test("fee prorata month and day", () => {
+  const { WattcycleSubscriptionFeeProrata } = loadSandbox();
+  assert.equal(WattcycleSubscriptionFeeProrata.feeForPeriod(30, "month", 31), 30);
+  assert.ok(
+    Math.abs(WattcycleSubscriptionFeeProrata.feeForPeriod(30.4375, "day", 1) - 1) < 0.0001
+  );
+});
+
+test("compare marks unavailable when catalog missing", () => {
+  const sandbox = loadSandbox();
+  const cfg = sandbox.WattcycleSubscriptionMigrate.defaultSubscriptionConfig();
+  cfg.activeId = "trv_base";
+  cfg.enabled.trv_base = true;
+  const result = sandbox.WattcycleSubscriptionCompare.compare(cfg, [], "month", 30);
+  const base = result.rows.find(function (r) {
+    return r.profileId === "trv_base";
+  });
+  assert.equal(base.unavailable, true);
+});
+
+test("compare manual vs base with fees", () => {
+  const sandbox = loadSandbox();
+  const cfg = sandbox.WattcycleSubscriptionMigrate.defaultSubscriptionConfig();
+  cfg.activeId = "manual_hphc";
+  cfg.includeSubscriptionFee = true;
+  cfg.catalogMeta = {
+    fetchedAt: "2026-11-13T10:00:00Z",
+    providerId: "hub",
+    powerKva: 9,
+    stale: false,
+  };
+  cfg.profiles.trv_base.rate = 0.2;
+  cfg.profiles.trv_base.feePerMonth = 19.88;
+  const plugDay = {
+    date: "2026-11-13",
+    plugs: [
+      {
+        id: "p1",
+        wh: 1000,
+        points: [
+          { t: Date.parse("2026-11-13T10:00:00Z"), p: 1000 },
+          { t: Date.parse("2026-11-13T11:00:00Z"), p: 1000 },
+        ],
+      },
+    ],
+  };
+  const result = sandbox.WattcycleSubscriptionCompare.compare(cfg, [plugDay], "month", 30);
+  const manual = result.rows.find(function (r) {
+    return r.profileId === "manual_hphc";
+  });
+  const base = result.rows.find(function (r) {
+    return r.profileId === "trv_base";
+  });
+  assert.equal(manual.unavailable, false);
+  assert.equal(base.unavailable, false);
+  assert.ok(base.feeCost > 0);
+  assert.equal(manual.feeCost, 0);
+  assert.ok(Number.isFinite(base.vsActive));
+});

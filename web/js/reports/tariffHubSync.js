@@ -15,8 +15,9 @@
     return 9;
   }
 
-  function catalogPath(config) {
-    return "/api/tariff-catalog?powerKva=" + encodeURIComponent(String(powerKvaOf(config)));
+  function catalogPath() {
+    // Read-only GET — kVA is applied only via signed-in /api/tariff-refresh.
+    return "/api/tariff-catalog";
   }
 
   function mergeCatalog(config, catalog) {
@@ -75,21 +76,23 @@
     if (!tempo || typeof tempo !== "object") {
       return cfg;
     }
-    const byDate = Object.assign({}, (cfg.tempoCalendar && cfg.tempoCalendar.byDate) || {});
+    const prev = cfg.tempoCalendar || {};
+    const byDate = Object.assign({}, prev.byDate || {});
     if (tempo.todayDate && tempo.today && tempo.today !== "unknown") {
       byDate[tempo.todayDate] = tempo.today;
     }
     if (tempo.tomorrowDate && tempo.tomorrow && tempo.tomorrow !== "unknown") {
       byDate[tempo.tomorrowDate] = tempo.tomorrow;
     }
-    cfg.tempoCalendar = {
+    // Keep backfill (byDate history + predicted) — Sync only patches J / J+1.
+    cfg.tempoCalendar = Object.assign({}, prev, {
       byDate: byDate,
       today: tempo.today && tempo.today !== "unknown" ? tempo.today : null,
       tomorrow: tempo.tomorrow && tempo.tomorrow !== "unknown" ? tempo.tomorrow : null,
       remaining: tempo.remaining || null,
       fetchedAt: epochToIso(tempo.fetchedAt) || new Date().toISOString(),
       source: tempo.source || null,
-    };
+    });
     return cfg;
   }
 
@@ -103,7 +106,7 @@
 
   async function pullCatalog(config) {
     const next = global.WattcycleSubscriptionMigrate.migrate(config);
-    const catalog = await fetchJson(catalogPath(next));
+    const catalog = await fetchJson(catalogPath());
     return mergeCatalog(next, catalog);
   }
 
@@ -111,8 +114,21 @@
     let next = global.WattcycleSubscriptionMigrate.migrate(config);
     const tempo = await fetchJson("/api/tempo");
     next = mergeTempo(next, tempo);
-    const catalog = await fetchJson(catalogPath(next));
+    const catalog = await fetchJson(catalogPath());
     next = mergeCatalog(next, catalog);
+    // Merge history/predictions into byDate when the hub has backfilled.
+    try {
+      next = await global.WattcycleTariffTempoCalendar.pullCalendar(next);
+    } catch (err) {
+      const msg = err && err.message ? String(err.message) : "";
+      // Empty/unavailable until first hub backfill is OK; hard HTTP errors surface.
+      if (msg.indexOf("HTTP 404") >= 0 || msg.indexOf("calendar_encode") >= 0) {
+        return next;
+      }
+      if (msg.indexOf("HTTP 5") >= 0 || msg.indexOf("HTTP 401") >= 0) {
+        throw err;
+      }
+    }
     return next;
   }
 
