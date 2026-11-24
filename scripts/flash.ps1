@@ -13,6 +13,8 @@
 .EXAMPLE
   .\scripts\flash.ps1 -Target BridgeEcoflowDelta3 -Port COM8
 .EXAMPLE
+  .\scripts\flash.ps1 -Target BridgeTdongleLilygoTftSmoke -Port COM28
+.EXAMPLE
   .\scripts\flash.ps1 -Target All -HubPort COM23 -BmsBridgePort COM19 -XtBridgePort COM22
 #>
 [CmdletBinding()]
@@ -20,7 +22,9 @@ param(
   [Parameter(Mandatory)]
   [ValidateSet(
     "HubM5", "HubTtgoWattcycle", "BridgeTtgoWattcycle", "BridgeWattcycleTdongle",
-    "BridgeXt369p", "BridgeEcoflowDelta3", "BridgeTdongleTftSmoke", "All", "Both"
+    "BridgeXt369p", "BridgeEcoflowDelta3", "BridgeTdongleTftSmoke",
+    "BridgeTdongleLilygoTftSmoke", "BridgeEcoflowSmartmeterScan",
+    "BridgeEcoflowSmartmeter", "All", "Both"
   )]
   [string]$Target,
 
@@ -28,6 +32,7 @@ param(
   [string]$HubPort = "COM23",
   [string]$BmsBridgePort = "COM19",
   [string]$BmsTdonglePort = "COM7",
+  [string]$LilygoTdonglePort = "COM28",
   [string]$XtBridgePort = "COM22",
   [string]$EcoflowBridgePort = "COM8",
   # Legacy alias used by Phase 1 Both target
@@ -191,6 +196,142 @@ function Invoke-FlashBridgeTdongleTftSmoke {
   Write-Host "Flash OK - look at the panel for color cycle." -ForegroundColor Yellow
 }
 
+function Test-LilygoUsbComCollision {
+  param([string]$UploadPort)
+  $lines = @(pio device list 2>&1 | ForEach-Object { "$_" })
+  $usbMatch = $false
+  $btMatch = $false
+  for ($i = 0; $i -lt $lines.Count; $i += 1) {
+    if ($lines[$i] -notmatch ("^" + [regex]::Escape($UploadPort) + "\s*$")) {
+      continue
+    }
+    $block = ($lines[$i..([Math]::Min($i + 3, $lines.Count - 1))]) -join "`n"
+    if ($block -match '303A:1001') { $usbMatch = $true }
+    if ($block -match 'BTHENUM') { $btMatch = $true }
+  }
+  if ($usbMatch -and $btMatch) {
+    Write-Warning @"
+Port $UploadPort is claimed by BOTH Espressif USB CDC (303A:1001) and a Bluetooth serial link.
+Windows opens the Bluetooth one → esptool semaphore timeout.
+
+Fix once in Device Manager (admin):
+  Ports (COM & LPT) → 'Périphérique série USB ($UploadPort)' → Properties →
+  Port Settings → Advanced → COM Port Number → pick a free number (e.g. COM28).
+Then re-run with -Port COM28.
+"@
+    return $true
+  }
+  return $false
+}
+
+function Test-EspToolPostResetUsbGlitch {
+  param([string]$LogText)
+  # ESP32-S3 USB-Serial/JTAG drops the COM port during watchdog_reset after a
+  # verified write; pySerial then fails reopen (OSError 22 / "Cannot configure port").
+  return ($LogText -match 'Hash of data verified') -and (
+    $LogText -match 'Cannot configure port' -or
+    $LogText -match 'OSError\(22' -or
+    $LogText -match 'Un p.riph.rique qui n.existe pas'
+  )
+}
+
+function Invoke-LilygoUpload {
+  param(
+    [string]$EnvName,
+    [string]$UploadPort
+  )
+  if (Test-LilygoUsbComCollision -UploadPort $UploadPort) {
+    exit 1
+  }
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  $lines = @(pio run -e $EnvName -t upload --upload-port $UploadPort 2>&1 |
+    ForEach-Object {
+      $text = "$_"
+      Write-Host $text
+      $text
+    })
+  $uploadExit = $LASTEXITCODE
+  $ErrorActionPreference = $prevEap
+  $log = $lines -join "`n"
+  if ($uploadExit -ne 0) {
+    if (Test-EspToolPostResetUsbGlitch -LogText $log) {
+      Write-Warning "Upload verified; USB re-enumerated after reset (ignore pySerial reopen)."
+    } else {
+      exit $uploadExit
+    }
+  }
+}
+
+function Invoke-FlashBridgeEcoflowSmartmeterScan {
+  param([string]$UploadPort)
+  Write-Host "==> Smart Meter BLE scan (LilyGO official) on $UploadPort" -ForegroundColor Cyan
+  Write-Host "    Expect Serial hits for EF-ES81 / 877609; copy MAC to ECOFLOW_SMARTMETER_BLE_ADDRESS." -ForegroundColor DarkGray
+  Write-Host "    Then: pio device monitor -p $UploadPort -b 115200" -ForegroundColor DarkGray
+  Invoke-LilygoUpload -EnvName "bridge_ecoflow_smartmeter_scan" -UploadPort $UploadPort
+  Write-Host "Flash OK - watch Serial / green LED when meter is found." -ForegroundColor Yellow
+}
+
+function Invoke-FlashBridgeEcoflowSmartmeter {
+  param([string]$UploadPort)
+  Import-UserEnv @(
+    "WIFI_SSID",
+    "ECOFLOW_SMARTMETER_BLE_ADDRESS",
+    "ECOFLOW_SMARTMETER_SERIAL",
+    "ECOFLOW_USER_ID",
+    "ESPNOW_PEER_MAC",
+    "ESPNOW_PMK",
+    "ESPNOW_CHANNEL"
+  )
+  if (-not $env:WIFI_SSID) { $env:WIFI_SSID = "" }
+  if (-not $env:ECOFLOW_SMARTMETER_BLE_ADDRESS) { $env:ECOFLOW_SMARTMETER_BLE_ADDRESS = "" }
+  if (-not $env:ECOFLOW_SMARTMETER_SERIAL) { $env:ECOFLOW_SMARTMETER_SERIAL = "" }
+  if (-not $env:ECOFLOW_USER_ID) { $env:ECOFLOW_USER_ID = "" }
+  if (-not $env:ESPNOW_PEER_MAC) { $env:ESPNOW_PEER_MAC = "" }
+  if (-not $env:ESPNOW_PMK) { $env:ESPNOW_PMK = "" }
+  if (-not $env:ESPNOW_CHANNEL) { $env:ESPNOW_CHANNEL = "0" }
+
+  Write-Host "==> Smart Meter bridge (LilyGO: BLE auth + EFSM ESP-NOW) on $UploadPort" -ForegroundColor Cyan
+  Write-Host "    Close EcoFlow app (1 BLE client). Copy STA MAC to hub ESPNOW_SMARTMETER_BRIDGE_MAC." -ForegroundColor DarkGray
+  if (-not $env:ECOFLOW_SMARTMETER_BLE_ADDRESS) {
+    Write-Warning "ECOFLOW_SMARTMETER_BLE_ADDRESS unset - run BridgeEcoflowSmartmeterScan first."
+  }
+  Invoke-LilygoUpload -EnvName "bridge_ecoflow_smartmeter" -UploadPort $UploadPort
+  Write-Host "Flash OK - expect auth OK on panel/Serial; grid W decode follows." -ForegroundColor Yellow
+}
+
+function Invoke-FlashBridgeTdongleLilygoTftSmoke {
+  param([string]$UploadPort)
+  Write-Host "==> TFT smoke (official LilyGO T-Dongle-S3: pins 3/5/4/2/1 BL=38 APA102) on $UploadPort" -ForegroundColor Cyan
+  Write-Host "    Pocket clone smoke is -Target BridgeTdongleTftSmoke (pins 11/10/12/13/14, no BL GPIO)." -ForegroundColor DarkGray
+  Write-Host "    Use the USB CDC port (VID 303A:1001), not a Bluetooth COM with the same number." -ForegroundColor DarkGray
+  Write-Host "    Expect: color cycle + RGB LED; backlight blinks off ~400ms each lap; button logs." -ForegroundColor DarkGray
+  Write-Host "    Then: pio device monitor -p $UploadPort -b 115200" -ForegroundColor DarkGray
+  if (Test-LilygoUsbComCollision -UploadPort $UploadPort) {
+    exit 1
+  }
+  # esptool stderr becomes NativeCommandError; keep Continue so we can soft-OK post-reset.
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  $lines = @(pio run -e bridge_tdongle_lilygo_tft_smoke -t upload --upload-port $UploadPort 2>&1 |
+    ForEach-Object {
+      $text = "$_"
+      Write-Host $text
+      $text
+    })
+  $uploadExit = $LASTEXITCODE
+  $ErrorActionPreference = $prevEap
+  $log = $lines -join "`n"
+  if ($uploadExit -ne 0) {
+    if (Test-EspToolPostResetUsbGlitch -LogText $log) {
+      Write-Warning "Upload verified; USB re-enumerated after reset (ignore pySerial reopen)."
+    } else {
+      exit $uploadExit
+    }
+  }
+  Write-Host "Flash OK - check panel, RGB, backlight blink, button." -ForegroundColor Yellow
+}
+
 function Invoke-FlashBridgeEcoflowDelta3 {
   param([string]$UploadPort)
   Import-UserEnv @(
@@ -247,6 +388,18 @@ switch ($Target) {
   "BridgeTdongleTftSmoke" {
     $p = if ($Port) { $Port } else { $BmsTdonglePort }
     Invoke-FlashBridgeTdongleTftSmoke -UploadPort $p
+  }
+  "BridgeTdongleLilygoTftSmoke" {
+    $p = if ($Port) { $Port } else { $LilygoTdonglePort }
+    Invoke-FlashBridgeTdongleLilygoTftSmoke -UploadPort $p
+  }
+  "BridgeEcoflowSmartmeterScan" {
+    $p = if ($Port) { $Port } else { $LilygoTdonglePort }
+    Invoke-FlashBridgeEcoflowSmartmeterScan -UploadPort $p
+  }
+  "BridgeEcoflowSmartmeter" {
+    $p = if ($Port) { $Port } else { $LilygoTdonglePort }
+    Invoke-FlashBridgeEcoflowSmartmeter -UploadPort $p
   }
   "Both" {
     Write-Warning "Target Both is legacy (hub_ttgo + XT). Prefer -Target All for Phase 2."
