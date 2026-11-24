@@ -48,8 +48,9 @@ void applyGateway(P4TextPage& page, const P4GatewayFields& fields) {
   setDetailValue(page.values[1], macOrDash(fields.bmsMac), fields.bmsUp ? kAccent : kDanger);
   setDetailValue(page.values[2], macOrDash(fields.ecoMac), fields.ecoUp ? kAccent : kDanger);
   setDetailValue(page.values[3], macOrDash(fields.solarMac), fields.solarUp ? kAccent : kDanger);
-  setDetailValue(page.values[4], fields.wifiUp ? "up" : "down", fields.wifiUp ? kAccent : kDanger);
-  setDetailValue(page.values[5], fields.guestOn ? "on" : "off", fields.guestOn ? kAccent : kMuted);
+  setDetailValue(page.values[4], macOrDash(fields.smartMac), fields.smartUp ? kAccent : kDanger);
+  setDetailValue(page.values[5], fields.wifiUp ? "up" : "down", fields.wifiUp ? kAccent : kDanger);
+  setDetailValue(page.values[6], fields.guestOn ? "on" : "off", fields.guestOn ? kAccent : kMuted);
 }
 
 void formatUptime(char* line, size_t capacity, int seconds) {
@@ -168,6 +169,9 @@ void applyLink(P4TextPage& page, const P4PanelBoard& board) {
   setSecurityValue(page.values[5], board.solar.linkUp, board.solar.secured);
   setDetailValue(page.values[6], fields.ecoUp ? "live" : "no link", fields.ecoUp ? kAccent : kDanger);
   setSecurityValue(page.values[7], board.eco.linkUp, board.eco.secured);
+  setDetailValue(page.values[8], fields.smartUp ? "live" : "no link",
+                 fields.smartUp ? kAccent : kDanger);
+  setSecurityValue(page.values[9], fields.smartUp, fields.smartSecured);
 }
 
 }  // namespace

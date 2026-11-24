@@ -6,7 +6,7 @@ namespace wattcycle::display {
 
 constexpr int kDetailRows = 10;
 
-/// One text page: a root plus up to eight value labels.
+/// One text page: a root plus up to `kDetailRows` value labels.
 struct P4TextPage {
   lv_obj_t* root = nullptr;
   lv_obj_t* values[kDetailRows] = {};

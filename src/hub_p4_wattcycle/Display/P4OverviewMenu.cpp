@@ -11,7 +11,9 @@ namespace {
 const char* menuCaption(HubPage page) {
   switch (page) {
     case HubPage::Overview:
-      return "Overview";
+      return "Bureau";
+    case HubPage::Home:
+      return "Home";
     case HubPage::Camera:
       return "Camera";
     case HubPage::Wattcycle:
@@ -46,6 +48,8 @@ const char* menuSymbol(HubPage page) {
   switch (page) {
     case HubPage::Overview:
       return LV_SYMBOL_HOME;
+    case HubPage::Home:
+      return LV_SYMBOL_GPS;
     case HubPage::Camera:
       return LV_SYMBOL_IMAGE;
     case HubPage::Wattcycle:
@@ -157,11 +161,13 @@ void P4OverviewView::showPage(uint8_t index) {
   }
   page_ = index;
   const bool overview = index == static_cast<uint8_t>(HubPage::Overview);
+  const bool home = index == static_cast<uint8_t>(HubPage::Home);
   if (overview) {
     lv_obj_clear_flag(flowRoot_, LV_OBJ_FLAG_HIDDEN);
   } else {
     lv_obj_add_flag(flowRoot_, LV_OBJ_FLAG_HIDDEN);
   }
+  homeView_.setVisible(home);
   lv_obj_add_flag(placeholder_, LV_OBJ_FLAG_HIDDEN);
   styleMenu(index);
   if (pageHandler_ != nullptr) {

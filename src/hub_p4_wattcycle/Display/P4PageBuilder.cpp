@@ -101,7 +101,9 @@ void fillEsp(P4PageModel& model, const telemetry::ITelemetryStore& store) {
 const char* hubPageTitle(HubPage page) {
   switch (page) {
     case HubPage::Overview:
-      return "Overview";
+      return "Bureau";
+    case HubPage::Home:
+      return "Home";
     case HubPage::Wattcycle:
       return "Wattcycle";
     case HubPage::Solar:
@@ -164,6 +166,7 @@ P4PageModel buildP4Page(HubPage page, const telemetry::ITelemetryStore& store) {
     case HubPage::Account:
       break;
     case HubPage::Overview:
+    case HubPage::Home:
     case HubPage::Camera:
     case HubPage::Plugs:
     case HubPage::Smoke:

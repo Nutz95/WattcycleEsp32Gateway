@@ -58,6 +58,7 @@ void fillPack(P4PanelBoard& board, const telemetry::ITelemetryStore& store) {
 void fillStations(P4PanelBoard& board, const telemetry::ITelemetryStore& store) {
   const auto solar = store.solar();
   const auto eco = store.ecoflow();
+  const auto smart = store.smartMeter();
   board.solar.linkUp = solar.linkFresh && solar.sppConnected;
   board.solar.secured = solar.espNowEncrypted;
   board.solar.watts = roundToInt(solar.powerW);
@@ -80,6 +81,8 @@ void fillStations(P4PanelBoard& board, const telemetry::ITelemetryStore& store) 
   board.gateway.bmsUp = board.wattcycle.linkUp;
   board.gateway.ecoUp = board.eco.linkUp;
   board.gateway.solarUp = board.solar.linkUp;
+  board.gateway.smartUp = smart.linkFresh && smart.bleConnected;
+  board.gateway.smartSecured = smart.espNowEncrypted;
 }
 
 }  // namespace

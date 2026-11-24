@@ -4,6 +4,7 @@
 
 #include "Display/P4PanelBoard.h"
 #include "EspNow/EcoFlowEspNowProtocol.h"
+#include "EspNow/EcoFlowSmartMeterEspNowProtocol.h"
 #include "EspNow/WattcycleEspNowProtocol.h"
 #include "EspNow/Xt369pEspNowProtocol.h"
 #include "Telemetry/ITelemetryStore.h"
@@ -51,10 +52,12 @@ class P4StaRadio {
   bool hasXtPeer_ = false;
   volatile bool pendingSolar_ = false;
   volatile bool pendingEco_ = false;
+  volatile bool pendingSmartMeter_ = false;
   volatile bool pendingBms_ = false;
   volatile bool pendingProduct_ = false;
   xt369p_bridge::EspNowPacketV1 solarPacket_{};
   ecoflow_bridge::EspNowPacketV1 ecoPacket_{};
+  ecoflow_smartmeter_bridge::EspNowPacketV1 smartMeterPacket_{};
   wattcycle_bridge::EspNowTelemetryPacketV1 bmsPacket_{};
   wattcycle_bridge::EspNowProductPacketV1 productPacket_{};
 };

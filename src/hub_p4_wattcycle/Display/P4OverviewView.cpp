@@ -56,11 +56,16 @@ void P4OverviewView::mount(lv_obj_t* parent, const char* footer) {
   lv_obj_set_width(footer_, 448);
   lv_obj_set_style_text_align(footer_, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(footer_, LV_ALIGN_TOP_MID, 0, 690);
+  homeView_.mount(parent);
   mountStatus(parent);
   mountMenu(parent);
   showPage(static_cast<uint8_t>(HubPage::Overview));
   setLinks(false, false);
   refreshClock();
+}
+
+void P4OverviewView::applyHome(const P4HomeFlow& flow) {
+  homeView_.apply(flow);
 }
 
 void P4OverviewView::applyGrid(const P4OverviewFlow& flow) {

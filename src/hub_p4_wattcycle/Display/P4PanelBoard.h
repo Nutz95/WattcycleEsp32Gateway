@@ -7,6 +7,7 @@
 #include "Display/P4EcoFields.h"
 #include "Display/P4EspFields.h"
 #include "Display/P4GatewayFields.h"
+#include "Display/P4HomeFlow.h"
 #include "Display/P4OverviewFlow.h"
 #include "Display/P4PlugsFields.h"
 #include "Display/P4SmokeFields.h"
@@ -20,6 +21,7 @@ namespace wattcycle::display {
 /// The only document the panel paints. Fill it from the demo or, later, from the radios.
 struct P4PanelBoard {
   P4OverviewFlow overview;
+  P4HomeFlow home;
   P4WattcycleFields wattcycle;
   P4SolarFields solar;
   P4EcoFields eco;

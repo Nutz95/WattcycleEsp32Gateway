@@ -8,6 +8,7 @@
 #include "Auth/AuthService.h"
 #include "Auth/NvsCredentialStore.h"
 #include "Display/P4DetailPages.h"
+#include "Display/P4HomeFlowBuilder.h"
 #include "Display/P4OverviewView.h"
 #include "Esp/EspHealthSampler.h"
 #include "HttpApi/EspWebGateway.h"
@@ -97,11 +98,14 @@ void paintBoard() {
   display::fillPlugsFields(board.plugs, shellyHub, millis());
   display::fillSmokeFields(board.smoke, shellySmokeHub, millis());
   display::fillTempoFields(board.tempo, tariffHub.tempo());
+  board.home = display::buildP4HomeFlow(store, board.plugs);
   overview.apply(board.overview);
+  overview.applyHome(board.home);
   overview.applySmoke(board.smoke);
   overview.applyTempo(board.tempo);
   overview.setLinks(board.gateway.wifiUp,
-                    board.gateway.bmsUp || board.gateway.ecoUp || board.gateway.solarUp);
+                    board.gateway.bmsUp || board.gateway.ecoUp || board.gateway.solarUp ||
+                        board.gateway.smartUp);
   detailPages.apply(board);
 }
 
@@ -123,7 +127,8 @@ void recordHistory() {
   }
   storage::HistorySample sample = {};
   sample.epochUtc = ntpClock.nowEpoch();
-  storage::fillHistorySample(sample, store.battery(), store.solar(), store.ecoflow());
+  storage::fillHistorySample(sample, store.battery(), store.solar(), store.ecoflow(),
+                             store.smartMeter());
   history.append(sample);
 }
 
@@ -131,7 +136,8 @@ void noteWebIdentity() {
   if (webNamed || board.esp.deviceMac[0] == '\0') {
     return;
   }
-  webGateway.setDeviceIdentity("p4_hub", board.esp.deviceMac, P4_BMS_MAC, P4_SOLAR_MAC, P4_ECO_MAC);
+  webGateway.setDeviceIdentity("p4_hub", board.esp.deviceMac, P4_BMS_MAC, P4_SOLAR_MAC, P4_ECO_MAC,
+                               P4_SMARTMETER_MAC);
   webNamed = true;
 }
 
@@ -270,7 +276,8 @@ void setupPanel() {
   webGateway.setShellyPlugs(shellyHub, &shellyHistory);
   webGateway.setShellySmoke(shellySmokeHub);
   webGateway.setTariffHub(tariffHub);
-  webGateway.setDeviceIdentity("p4_hub", "", P4_BMS_MAC, P4_SOLAR_MAC, P4_ECO_MAC);
+  webGateway.setDeviceIdentity("p4_hub", "", P4_BMS_MAC, P4_SOLAR_MAC, P4_ECO_MAC,
+                               P4_SMARTMETER_MAC);
   if (!webGateway.begin(6789)) {
     Serial.println("web fs failed");
   }

@@ -11,6 +11,8 @@ struct P4GatewayFields {
   bool bmsUp = false;
   bool ecoUp = false;
   bool solarUp = false;
+  bool smartUp = false;
+  bool smartSecured = false;
   bool guestOn = false;
   /// Short reason painted on the connectivity page: up, joining, no address, down.
   char wifiNote[16] = {};
@@ -18,6 +20,7 @@ struct P4GatewayFields {
   char bmsMac[kP4MacText] = {};
   char ecoMac[kP4MacText] = {};
   char solarMac[kP4MacText] = {};
+  char smartMac[kP4MacText] = {};
 };
 
 }  // namespace wattcycle::display

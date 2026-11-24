@@ -99,8 +99,8 @@ int P4StaRadio::coprocessorHeapKb() const {
 
 void P4StaRadio::onFrame(const uint8_t* mac, const uint8_t* data, int len) {
   espnow_rx::ingestEspNowFrame(mac, data, len, xtPeerMac_, hasXtPeer_, pendingSolar_, pendingEco_,
-                               pendingBms_, pendingProduct_, solarPacket_, ecoPacket_, bmsPacket_,
-                               productPacket_);
+                               pendingSmartMeter_, pendingBms_, pendingProduct_, solarPacket_,
+                               ecoPacket_, smartMeterPacket_, bmsPacket_, productPacket_);
 }
 
 void P4StaRadio::begin(display::P4PanelBoard& board, telemetry::ITelemetryStore& store) {
@@ -109,6 +109,7 @@ void P4StaRadio::begin(display::P4PanelBoard& board, telemetry::ITelemetryStore&
   display::copyMacText(board.gateway.bmsMac, P4_BMS_MAC);
   display::copyMacText(board.gateway.ecoMac, P4_ECO_MAC);
   display::copyMacText(board.gateway.solarMac, P4_SOLAR_MAC);
+  display::copyMacText(board.gateway.smartMac, P4_SMARTMETER_MAC);
   display::copyMacText(board.gateway.hubMac, "");
   display::copyMacText(board.esp.deviceMac, "");
   WiFi.persistent(false);
@@ -149,9 +150,11 @@ bool P4StaRadio::startEspNow() {
   uint8_t bms[6] = {};
   uint8_t eco[6] = {};
   uint8_t solar[6] = {};
+  uint8_t smart[6] = {};
   const bool haveBms = util::parseMacAddress(P4_BMS_MAC, bms);
   const bool haveEco = util::parseMacAddress(P4_ECO_MAC, eco);
   const bool haveSolar = util::parseMacAddress(P4_SOLAR_MAC, solar);
+  const bool haveSmart = util::parseMacAddress(P4_SMARTMETER_MAC, smart);
   if (haveBms) {
     addPeer(bms, encrypt_, pmk);
   }
@@ -163,7 +166,11 @@ bool P4StaRadio::startEspNow() {
     std::memcpy(xtPeerMac_, solar, 6);
     hasXtPeer_ = true;
   }
-  Serial.printf("esp-now rx ready enc=%u ch=%d\n", encrypt_ ? 1u : 0u, WiFi.channel());
+  if (haveSmart) {
+    addPeer(smart, encrypt_, pmk);
+  }
+  Serial.printf("esp-now rx ready enc=%u ch=%d sm=%u\n", encrypt_ ? 1u : 0u, WiFi.channel(),
+                haveSmart ? 1u : 0u);
   return true;
 }
 
@@ -177,6 +184,11 @@ bool P4StaRadio::applyPending() {
   if (pendingEco_) {
     pendingEco_ = false;
     espnow_rx::applyEcoFlowPacket((*store_), encrypt_, ecoPacket_);
+    dirty = true;
+  }
+  if (pendingSmartMeter_) {
+    pendingSmartMeter_ = false;
+    espnow_rx::applySmartMeterPacket((*store_), encrypt_, smartMeterPacket_);
     dirty = true;
   }
   if (pendingBms_) {
@@ -210,6 +222,15 @@ bool P4StaRadio::expireLinks() {
     eco.linkFresh = false;
     eco.bleConnected = false;
     (*store_).updateEcoFlow(eco);
+    dirty = true;
+  }
+  auto smart = (*store_).smartMeter();
+  if (smart.receivedAtMs != 0 &&
+      (now - smart.receivedAtMs) > TimingConstants::kSmartMeterLinkStaleMs && smart.linkFresh) {
+    smart.linkFresh = false;
+    smart.bleConnected = false;
+    smart.powerValid = false;
+    (*store_).updateSmartMeter(smart);
     dirty = true;
   }
   const auto battery = (*store_).battery();

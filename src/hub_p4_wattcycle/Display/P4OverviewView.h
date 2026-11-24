@@ -4,6 +4,8 @@
 #include "Display/HubPage.h"
 #include "Display/IHubPageNavigator.h"
 #include "Display/P4EnergyDash.h"
+#include "Display/P4HomeFlow.h"
+#include "Display/P4HomeView.h"
 #include "Display/P4OverviewStyle.h"
 #include "Display/P4SmokeFields.h"
 #include "Display/P4SmokeOverviewCard.h"
@@ -19,6 +21,8 @@ class P4OverviewView : public IHubPageNavigator {
   void mount(lv_obj_t* parent, const char* footer);
   /// Refresh node text, borders, and the direction of each energy lane.
   void apply(const P4OverviewFlow& flow);
+  /// Refresh the house Home diagram (Smart Meter / plugs / AC5000 / Other).
+  void applyHome(const P4HomeFlow& flow);
   /// Refresh the Smoke card LED and status from authorized detectors.
   void applySmoke(const P4SmokeFields& smoke);
   /// Refresh the Tempo today / tomorrow chip.
@@ -56,6 +60,7 @@ class P4OverviewView : public IHubPageNavigator {
   void styleMenu(uint8_t index);
 
   lv_obj_t* flowRoot_ = nullptr;
+  P4HomeView homeView_;
   lv_obj_t* placeholder_ = nullptr;
   lv_obj_t* footer_ = nullptr;
   lv_obj_t* wifiIcon_ = nullptr;

@@ -240,6 +240,7 @@ $pmk = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_PMK")
 $bms = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_BMS_BRIDGE_MAC")
 $eco = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_ECOFLOW_BRIDGE_MAC")
 $solar = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_BRIDGE_MAC")
+$smart = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_SMARTMETER_BRIDGE_MAC")
 $secretHeader = @"
 #pragma once
 #define P4_WIFI_SSID "$ssid"
@@ -248,6 +249,7 @@ $secretHeader = @"
 #define P4_BMS_MAC "$bms"
 #define P4_ECO_MAC "$eco"
 #define P4_SOLAR_MAC "$solar"
+#define P4_SMARTMETER_MAC "$smart"
 "@
 $secretPath = Join-Path $Stage "src\P4BuildSecrets.h"
 $secretPending = "$secretPath.new"
@@ -258,7 +260,7 @@ if ($secretChanged) {
 } else {
     Remove-Item $secretPending -Force
 }
-Write-Host ("Radio secrets: ssidLen={0} passLen={1} pmkLen={2} peers={3}" -f $ssid.Length, $pass.Length, $pmk.Length, (@($bms, $eco, $solar) | Where-Object { $_ -ne "" }).Count)
+Write-Host ("Radio secrets: ssidLen={0} passLen={1} pmkLen={2} peers={3}" -f $ssid.Length, $pass.Length, $pmk.Length, (@($bms, $eco, $solar, $smart) | Where-Object { $_ -ne "" }).Count)
 
 Write-Host "Compiling"
 $StageInclude = (($Stage -replace '\\', '/') + "/src")
