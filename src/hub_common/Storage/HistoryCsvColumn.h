@@ -27,6 +27,9 @@ enum class HistoryCsvColumn : uint8_t {
   EcoAcIn,
   EcoDc,
   EcoUsb,
+  SmOk,
+  SmGridW,
+  SmEnergyWh,
   Count
 };
 

@@ -17,29 +17,35 @@ constexpr uint32_t kSolar = auth::IGuestAccess::kTabSolar | kReports;
 constexpr uint32_t kEco = auth::IGuestAccess::kTabEcoFlow | kReports;
 constexpr uint32_t kTemps =
     auth::IGuestAccess::kTabWattcycle | auth::IGuestAccess::kTabTemperatures;
+/// Smart Meter has no guest Account bit yet — blank columns for every guest until
+/// `kTabSmartMeter` / Home lands (do not piggy-back Reports).
+constexpr uint32_t kSmartMeter = 0;
 
 constexpr uint32_t kGuestTabsByColumn[static_cast<size_t>(storage::HistoryCsvColumn::Count)] = {
-    kAlways,  // Epoch
-    kPack,    // Soc
-    kPack,    // PackV
-    kPack,    // PackA
-    kPack,    // PackW
-    kSolar,   // SolarV
-    kSolar,   // SolarA
-    kSolar,   // SolarW
-    kPack,    // PackOk
-    kSolar,   // SolarOk
-    kPack,    // PackAh
-    kTemps,   // MosC
-    kTemps,   // PcbC
-    kSolar,   // SolarWh
-    kSolar,   // SolarAh
-    kEco,     // EcoOk
-    kEco,     // EcoSoc
-    kEco,     // EcoAcOut
-    kEco,     // EcoAcIn
-    kEco,     // EcoDc
-    kEco,     // EcoUsb
+    kAlways,     // Epoch
+    kPack,       // Soc
+    kPack,       // PackV
+    kPack,       // PackA
+    kPack,       // PackW
+    kSolar,      // SolarV
+    kSolar,      // SolarA
+    kSolar,      // SolarW
+    kPack,       // PackOk
+    kSolar,      // SolarOk
+    kPack,       // PackAh
+    kTemps,      // MosC
+    kTemps,      // PcbC
+    kSolar,      // SolarWh
+    kSolar,      // SolarAh
+    kEco,        // EcoOk
+    kEco,        // EcoSoc
+    kEco,        // EcoAcOut
+    kEco,        // EcoAcIn
+    kEco,        // EcoDc
+    kEco,        // EcoUsb
+    kSmartMeter, // SmOk
+    kSmartMeter, // SmGridW
+    kSmartMeter, // SmEnergyWh
 };
 
 bool keepHistoryColumn(uint32_t mask, int index) {
@@ -57,10 +63,10 @@ bool keepHistoryColumn(uint32_t mask, int index) {
 bool emitFilteredLine(GuestHistoryCsv* ctx, char* line) {
   const bool header = !ctx->sawHeader;
   ctx->sawHeader = true;
-  char* fields[24] = {};
+  char* fields[32] = {};
   int count = 0;
   fields[0] = line;
-  for (char* cursor = line; *cursor != '\0' && count < 23; ++cursor) {
+  for (char* cursor = line; *cursor != '\0' && count < 31; ++cursor) {
     if (*cursor == ',') {
       *cursor = '\0';
       count += 1;
@@ -68,7 +74,7 @@ bool emitFilteredLine(GuestHistoryCsv* ctx, char* line) {
     }
   }
   count += 1;
-  char rebuilt[192] = {};
+  char rebuilt[256] = {};
   size_t pos = 0;
   for (int index = 0; index < count && pos + 2 < sizeof(rebuilt); ++index) {
     if (index > 0) {

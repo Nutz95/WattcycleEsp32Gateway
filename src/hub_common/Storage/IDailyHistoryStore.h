@@ -30,6 +30,10 @@ struct HistorySample {
   int16_t ecoAcInW = 0;
   int16_t ecoDcOutW = 0;
   int16_t ecoUsbOutW = 0;
+  /// Smart Meter Dual CT columns (CSV v4+). Older rows omit them.
+  bool smValid = false;
+  int16_t smGridW = 0;
+  uint32_t smEnergyWh = 0;
 };
 
 /// Called once with total byte size before chunks (may be 0 if unknown).
