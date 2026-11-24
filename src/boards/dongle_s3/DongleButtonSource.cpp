@@ -1,10 +1,10 @@
-#include "boards/lilygo_t_dongle_s3/DongleButtonSource.h"
+#include "boards/dongle_s3/DongleButtonSource.h"
 
-#include "boards/lilygo_t_dongle_s3/BoardPins.h"
+#include "boards/dongle_s3/ActiveBoardPins.h"
 
 #include <Arduino.h>
 
-namespace boards::lilygo_t_dongle_s3 {
+namespace boards::dongle_s3 {
 
 void DongleButtonSource::begin() {
   pinMode(kButtonGpio, INPUT_PULLUP);
@@ -42,4 +42,4 @@ boards::input::ButtonEvent DongleButtonSource::poll(uint32_t nowMs) {
   return event;
 }
 
-}  // namespace boards::lilygo_t_dongle_s3
+}  // namespace boards::dongle_s3

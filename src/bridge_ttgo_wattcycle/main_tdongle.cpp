@@ -5,7 +5,7 @@
 #include "Display/DongleStatusDisplay.h"
 #include "EspNow/EspNowTelemetryPublisher.h"
 #include "Telemetry/InMemoryTelemetryStore.h"
-#include "boards/lilygo_t_dongle_s3/DongleButtonSource.h"
+#include "boards/dongle_s3/DongleButtonSource.h"
 
 #include <Arduino.h>
 
@@ -42,7 +42,7 @@ void setup() {
   static wattcycle::telemetry::InMemoryTelemetryStore telemetryStore;
   static wattcycle::espnow_tx::EspNowTelemetryPublisher espNowPublisher;
   static wattcycle::display::DongleStatusDisplay statusDisplay;
-  static boards::lilygo_t_dongle_s3::DongleButtonSource buttonSource;
+  static boards::dongle_s3::DongleButtonSource buttonSource;
 
   static wattcycle::composition::GatewayApplication application(
       config, bleClient, telemetryStore, espNowPublisher, statusDisplay, buttonSource);

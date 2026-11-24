@@ -2,9 +2,9 @@
 
 #include "boards/common/IButtonSource.h"
 
-namespace boards::lilygo_t_dongle_s3 {
+namespace boards::dongle_s3 {
 
-/// Single BOOT button: short = Next, long = Sleep.
+/// Single BOOT button: short = Next, long = Sleep (GPIO from ActiveBoardPins).
 class DongleButtonSource : public boards::input::IButtonSource {
  public:
   /// Configure BOOT GPIO pull-up.
@@ -19,4 +19,4 @@ class DongleButtonSource : public boards::input::IButtonSource {
   bool longFired_ = false;
 };
 
-}  // namespace boards::lilygo_t_dongle_s3
+}  // namespace boards::dongle_s3

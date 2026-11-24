@@ -4,7 +4,7 @@
 #include "EcoFlow/Ble/EcoFlowBleClient.h"
 #include "Esp/EspHealthSampler.h"
 #include "EspNow/EspNowTelemetryPublisher.h"
-#include "boards/lilygo_t_dongle_s3/DongleButtonSource.h"
+#include "boards/dongle_s3/DongleButtonSource.h"
 
 #include <Arduino.h>
 
@@ -34,7 +34,7 @@ void setup() {
   static ecoflow::espnow_tx::EspNowTelemetryPublisher espNowPublisher;
   static ecoflow::esp_sys::EspHealthSampler espHealth;
   static ecoflow::display::DongleStatusDisplay statusDisplay;
-  static boards::lilygo_t_dongle_s3::DongleButtonSource buttonSource;
+  static boards::dongle_s3::DongleButtonSource buttonSource;
   static ecoflow::composition::GatewayApplication application(
       config, bleClient, espNowPublisher, espHealth, statusDisplay, buttonSource);
   gApplication = &application;
