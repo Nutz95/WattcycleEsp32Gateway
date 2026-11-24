@@ -56,12 +56,15 @@ EspWebGateway::EspWebGateway(telemetry::ITelemetryStore& store,
 
 void EspWebGateway::setDeviceIdentity(const char* role, const char* hubStaMac,
                                       const char* bmsBridgeMac, const char* xtBridgeMac,
-                                      const char* ecoflowBridgeMac) {
+                                      const char* ecoflowBridgeMac,
+                                      const char* smartMeterBridgeMac) {
   wattcycle::util::copyCString(role_, sizeof(role_), role);
   wattcycle::util::copyCString(hubStaMac_, sizeof(hubStaMac_), hubStaMac);
   wattcycle::util::copyCString(bmsBridgeMac_, sizeof(bmsBridgeMac_), bmsBridgeMac);
   wattcycle::util::copyCString(xtBridgeMac_, sizeof(xtBridgeMac_), xtBridgeMac);
   wattcycle::util::copyCString(ecoflowBridgeMac_, sizeof(ecoflowBridgeMac_), ecoflowBridgeMac);
+  wattcycle::util::copyCString(smartMeterBridgeMac_, sizeof(smartMeterBridgeMac_),
+                               smartMeterBridgeMac);
 }
 
 void EspWebGateway::useFiles(fs::FS& volume) {

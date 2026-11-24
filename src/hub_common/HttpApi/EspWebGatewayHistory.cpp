@@ -280,14 +280,16 @@ void EspWebGateway::handleDeviceInfo() {
   const char* bmsMac = guest ? "" : bmsBridgeMac_;
   const char* xtMac = guest ? "" : xtBridgeMac_;
   const char* ecoMac = guest ? "" : ecoflowBridgeMac_;
-  char json[512] = {};
+  const char* smartMac = guest ? "" : smartMeterBridgeMac_;
+  char json[576] = {};
   std::snprintf(json, sizeof(json),
                 "{\"role\":\"%s\",\"ntp\":%s,\"sd\":%s,\"webPort\":%u,"
                 "\"hubStaMac\":\"%s\",\"bmsBridgeMac\":\"%s\",\"xtBridgeMac\":\"%s\","
-                "\"ecoflowBridgeMac\":\"%s\"}",
+                "\"ecoflowBridgeMac\":\"%s\",\"smartMeterBridgeMac\":\"%s\"}",
                 role, status.ntpSynced ? "true" : "false",
                 historyStore_.isReady() ? "true" : "false",
-                guest ? 0u : static_cast<unsigned>(status.webPort), hubMac, bmsMac, xtMac, ecoMac);
+                guest ? 0u : static_cast<unsigned>(status.webPort), hubMac, bmsMac, xtMac, ecoMac,
+                smartMac);
   sendJson(200, json);
 }
 

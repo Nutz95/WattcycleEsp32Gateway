@@ -110,7 +110,8 @@ void GatewayApplication::maybeStartEspNow(uint32_t nowMs) {
 
   Serial.printf("Starting multi-peer ESP-NOW ch=%u heap=%u\n", channel, ESP.getFreeHeap());
   if (!espNowReceiver_.begin(appConfig_.espNowBmsBridgeMac, appConfig_.espNowXtBridgeMac,
-                             appConfig_.espNowEcoflowBridgeMac, appConfig_.espNowPmk, channel)) {
+                             appConfig_.espNowEcoflowBridgeMac, appConfig_.espNowSmartMeterBridgeMac,
+                             appConfig_.espNowPmk, channel)) {
     Serial.println(F("ESP-NOW off - will retry"));
   }
 }
@@ -165,7 +166,7 @@ void GatewayApplication::maybeAppendHistory() {
   storage::HistorySample sample = {};
   sample.epochUtc = ntpClock_.nowEpoch();
   storage::fillHistorySample(sample, telemetryStore_.battery(), telemetryStore_.solar(),
-                             telemetryStore_.ecoflow());
+                             telemetryStore_.ecoflow(), telemetryStore_.smartMeter());
   historyStore_.append(sample);
 }
 

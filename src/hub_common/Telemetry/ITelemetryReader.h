@@ -4,6 +4,7 @@
 #include "Telemetry/EcoFlowBridgeTelemetry.h"
 #include "Telemetry/EspHealth.h"
 #include "Telemetry/GatewayStatus.h"
+#include "Telemetry/SmartMeterBridgeTelemetry.h"
 #include "Telemetry/SolarBridgeTelemetry.h"
 
 namespace wattcycle::telemetry {
@@ -23,6 +24,8 @@ class ITelemetryReader {
   virtual SolarBridgeTelemetry solar() const = 0;
   /// Latest EcoFlow bridge snapshot.
   virtual EcoFlowBridgeTelemetry ecoflow() const = 0;
+  /// Latest Smart Meter (EFSM) bridge snapshot.
+  virtual SmartMeterBridgeTelemetry smartMeter() const = 0;
   /// Hub link flags. Addresses stay empty for a guest.
   virtual GatewayStatus status() const = 0;
   /// Hub ESP health.

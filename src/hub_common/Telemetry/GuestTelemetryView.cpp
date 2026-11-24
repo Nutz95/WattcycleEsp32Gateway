@@ -138,6 +138,12 @@ EcoFlowBridgeTelemetry GuestTelemetryView::ecoflow() const {
   return brief;
 }
 
+SmartMeterBridgeTelemetry GuestTelemetryView::smartMeter() const {
+  // Home / Smart Meter guest tab bits are not shipped yet. Do not leak whole-house
+  // grid W/Wh through Overview or Dashboard until Account can grant those tabs.
+  return {};
+}
+
 GatewayStatus GuestTelemetryView::status() const {
   const bool links = allows(auth::IGuestAccess::kTabOverview) ||
                      allows(auth::IGuestAccess::kTabDashboard) ||

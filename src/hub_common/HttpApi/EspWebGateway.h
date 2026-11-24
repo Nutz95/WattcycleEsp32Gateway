@@ -32,7 +32,8 @@ class EspWebGateway : public IWebGateway {
   void loop() override;
   /// role e.g. "m5_hub" / "ttgo_hub"; MACs may be empty until Wi-Fi is up.
   void setDeviceIdentity(const char* role, const char* hubStaMac, const char* bmsBridgeMac,
-                         const char* xtBridgeMac, const char* ecoflowBridgeMac = "");
+                         const char* xtBridgeMac, const char* ecoflowBridgeMac = "",
+                         const char* smartMeterBridgeMac = "");
   /// Serve the site from this volume and leave LittleFS unmounted. Call before begin().
   void useFiles(fs::FS& volume);
   /// Optional. When unset, guest reads stay closed.
@@ -89,6 +90,7 @@ class EspWebGateway : public IWebGateway {
   char bmsBridgeMac_[18] = {};
   char xtBridgeMac_[18] = {};
   char ecoflowBridgeMac_[18] = {};
+  char smartMeterBridgeMac_[18] = {};
   std::unique_ptr<WebServer> server_;
   fs::FS* files_ = nullptr;
   bool started_ = false;

@@ -48,6 +48,12 @@ void InMemoryTelemetryStore::updateEcoFlow(const EcoFlowBridgeTelemetry& ecoflow
   unlock();
 }
 
+void InMemoryTelemetryStore::updateSmartMeter(const SmartMeterBridgeTelemetry& smartMeter) {
+  lock();
+  smartMeter_ = smartMeter;
+  unlock();
+}
+
 void InMemoryTelemetryStore::setWifiState(bool connected, const char* ipAddress) {
   lock();
   status_.wifiConnected = connected;
@@ -155,6 +161,13 @@ SolarBridgeTelemetry InMemoryTelemetryStore::solar() const {
 EcoFlowBridgeTelemetry InMemoryTelemetryStore::ecoflow() const {
   lock();
   const EcoFlowBridgeTelemetry copy = ecoflow_;
+  unlock();
+  return copy;
+}
+
+SmartMeterBridgeTelemetry InMemoryTelemetryStore::smartMeter() const {
+  lock();
+  const SmartMeterBridgeTelemetry copy = smartMeter_;
   unlock();
   return copy;
 }

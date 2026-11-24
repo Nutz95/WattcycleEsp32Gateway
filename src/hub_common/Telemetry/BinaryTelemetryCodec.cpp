@@ -323,6 +323,41 @@ size_t BinaryTelemetryCodec::encode(const ITelemetryReader& store, uint8_t* buff
     writeU8(cursor, gateway.bmsEspNowEncrypted ? 1u : 0u);
   }
 
+  // Optional Smart Meter (EFSM) trailer — 49 bytes; ignored if the page stops early.
+  const auto smartMeter = store.smartMeter();
+  if (static_cast<size_t>(cursor - buffer) + 49u <= capacity) {
+    uint8_t smFlags = 0;
+    if (smartMeter.linkFresh) {
+      smFlags |= 0x01u;
+    }
+    if (smartMeter.bleConnected) {
+      smFlags |= 0x02u;
+    }
+    if (smartMeter.powerValid) {
+      smFlags |= 0x04u;
+    }
+    if (smartMeter.energyValid) {
+      smFlags |= 0x08u;
+    }
+    if (smartMeter.espNowEncrypted) {
+      smFlags |= 0x10u;
+    }
+    if (smartMeter.bridgeEspValid) {
+      smFlags |= 0x20u;
+    }
+    writeU8(cursor, smFlags);
+    writeI16(cursor, smartMeter.gridPowerW);
+    writeU32(cursor, smartMeter.gridEnergyWh);
+    writeU32(cursor, smartMeter.seq);
+    writeU32(cursor, smartMeter.telemetryCount);
+    writeFixedString(cursor, smartMeter.lastError, 24);
+    writeU8(cursor, smartMeter.bridgeEsp.cpuCore0Percent);
+    writeU8(cursor, smartMeter.bridgeEsp.cpuCore1Percent);
+    writeI16(cursor, toDeciCelsius(smartMeter.bridgeEsp.chipTemperatureC));
+    writeU16(cursor, static_cast<uint16_t>(smartMeter.bridgeEsp.freeHeapBytes / 1024u));
+    writeU32(cursor, smartMeter.bridgeEsp.uptimeSeconds);
+  }
+
   const size_t written = static_cast<size_t>(cursor - buffer);
   if (written > capacity) {
     return 0;

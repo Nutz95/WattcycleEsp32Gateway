@@ -19,6 +19,8 @@ struct TimingConstants {
   static constexpr uint32_t kSolarLinkStaleMs = 5000;
   /// EcoFlow BLE reconnect can pause publishes; keep Overview calm.
   static constexpr uint32_t kEcoFlowLinkStaleMs = 12000;
+  /// Smart Meter EFSM publishes ~2 s; allow a few missed frames.
+  static constexpr uint32_t kSmartMeterLinkStaleMs = 12000;
   /// Mark BMS ESP-NOW link stale (clears telemetryFresh + bleConnected latch).
   static constexpr uint32_t kBmsTelemetryStaleMs = 8000;
   static constexpr uint32_t kAppLoopDelayMs = 10;

@@ -1,6 +1,7 @@
 #include "EspNow/EspNowPacketApply.h"
 
 #include "Telemetry/EcoFlowBridgeTelemetry.h"
+#include "Telemetry/SmartMeterBridgeTelemetry.h"
 #include "Telemetry/SolarBridgeTelemetry.h"
 #include "Util/SafeCopy.h"
 
@@ -130,6 +131,32 @@ void applyEcoFlowPacket(telemetry::ITelemetryStore& store, bool encrypt,
   store.updateEcoFlow(eco);
 }
 
+void applySmartMeterPacket(telemetry::ITelemetryStore& store, bool encrypt,
+                           const ecoflow_smartmeter_bridge::EspNowPacketV1& packet) {
+  telemetry::SmartMeterBridgeTelemetry meter = {};
+  meter.linkFresh = true;
+  meter.bleConnected = (packet.flags & ecoflow_smartmeter_bridge::kFlagBleConnected) != 0;
+  meter.powerValid = (packet.flags & ecoflow_smartmeter_bridge::kFlagTelemetryValid) != 0;
+  meter.energyValid = (packet.flags & ecoflow_smartmeter_bridge::kFlagEnergyValid) != 0;
+  meter.espNowEncrypted =
+      encrypt || ((packet.flags & ecoflow_smartmeter_bridge::kFlagEncrypted) != 0);
+  meter.gridPowerW = packet.gridPowerW;
+  meter.gridEnergyWh = packet.gridEnergyWh;
+  meter.seq = packet.seq;
+  meter.telemetryCount = packet.telemetryCount;
+  meter.receivedAtMs = millis();
+  util::copyCString(meter.lastError, sizeof(meter.lastError), packet.lastError);
+  if ((packet.flags & ecoflow_smartmeter_bridge::kFlagBridgeEspValid) != 0) {
+    meter.bridgeEspValid = true;
+    meter.bridgeEsp.cpuCore0Percent = packet.cpu0Percent;
+    meter.bridgeEsp.cpuCore1Percent = packet.cpu1Percent;
+    meter.bridgeEsp.chipTemperatureC = packet.chipTempDc / 10.0f;
+    meter.bridgeEsp.freeHeapBytes = static_cast<uint32_t>(packet.heapKb) * 1024u;
+    meter.bridgeEsp.uptimeSeconds = packet.uptimeSec;
+  }
+  store.updateSmartMeter(meter);
+}
+
 void applyBmsTelemetryPacket(telemetry::ITelemetryStore& store,
                              const wattcycle_bridge::EspNowTelemetryPacketV1& packet) {
   bms::BatteryTelemetry battery = {};
@@ -207,9 +234,10 @@ void applyBmsProductPacket(telemetry::ITelemetryStore& store,
 
 void ingestEspNowFrame(const uint8_t* mac, const uint8_t* data, int len, uint8_t xtPeerMac[6],
                        bool& hasXtPeer, volatile bool& pendingSolar, volatile bool& pendingEcoFlow,
-                       volatile bool& pendingBmsTelemetry, volatile bool& pendingBmsProduct,
-                       xt369p_bridge::EspNowPacketV1& solarPacket,
+                       volatile bool& pendingSmartMeter, volatile bool& pendingBmsTelemetry,
+                       volatile bool& pendingBmsProduct, xt369p_bridge::EspNowPacketV1& solarPacket,
                        ecoflow_bridge::EspNowPacketV1& ecoPacket,
+                       ecoflow_smartmeter_bridge::EspNowPacketV1& smartMeterPacket,
                        wattcycle_bridge::EspNowTelemetryPacketV1& bmsPacket,
                        wattcycle_bridge::EspNowProductPacketV1& productPacket) {
   if (data == nullptr || len < 8) {
@@ -258,6 +286,22 @@ void ingestEspNowFrame(const uint8_t* mac, const uint8_t* data, int len, uint8_t
     static uint32_t ecoRxCount = 0;
     if ((++ecoRxCount % 10u) == 1u) {
       Serial.printf("ESP-NOW RX EF soc=%u n=%u\n", ecoPacket.socPercent, ecoRxCount);
+    }
+    return;
+  }
+
+  if (magic == ecoflow_smartmeter_bridge::kMagic && version > 0 &&
+      version <= ecoflow_smartmeter_bridge::kVersion) {
+    if (len < static_cast<int>(ecoflow_smartmeter_bridge::kPacketSize)) {
+      return;
+    }
+    smartMeterPacket = {};
+    std::memcpy(&smartMeterPacket, data, ecoflow_smartmeter_bridge::kPacketSize);
+    pendingSmartMeter = true;
+    static uint32_t smRxCount = 0;
+    if ((++smRxCount % 10u) == 1u) {
+      Serial.printf("ESP-NOW RX EFSM grid=%dW n=%u\n", static_cast<int>(smartMeterPacket.gridPowerW),
+                    smRxCount);
     }
     return;
   }
