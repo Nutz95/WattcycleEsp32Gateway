@@ -114,6 +114,7 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 - After meaningful P4/web work, run thermo-nuclear code-quality review and prefer atomic commits.
 - Prefer `dd/mm/yyyy` dates in P4 web UI and keep UTF-8 so symbols like `°` render cleanly (no mojibake separators).
 - Guest sessions must not expose MAC/IP/port or other network-identifying details.
+- Guest Account tab bits are append-only in `IGuestAccess` / `WattcycleGuestTabs` (Home + Smart Meter after Reports); live SM grid requires Home or Smart Meter bit, never Overview alone.
 
 ## Learned Workspace Facts
 

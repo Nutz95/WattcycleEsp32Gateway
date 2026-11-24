@@ -139,9 +139,26 @@ EcoFlowBridgeTelemetry GuestTelemetryView::ecoflow() const {
 }
 
 SmartMeterBridgeTelemetry GuestTelemetryView::smartMeter() const {
-  // Home / Smart Meter guest tab bits are not shipped yet. Do not leak whole-house
-  // grid W/Wh through Overview or Dashboard until Account can grant those tabs.
-  return {};
+  const bool full = allows(auth::IGuestAccess::kTabSmartMeter);
+  const bool summary = full || allows(auth::IGuestAccess::kTabHome);
+  if (!summary) {
+    return {};
+  }
+  auto out = inner_.smartMeter();
+  clearText(out.lastError);
+  if (!allows(auth::IGuestAccess::kTabEsp)) {
+    dropBridgeIdentity(out.bridgeEspValid, out.bridgeEsp);
+  }
+  if (full) {
+    return out;
+  }
+  SmartMeterBridgeTelemetry brief;
+  brief.linkFresh = out.linkFresh;
+  brief.bleConnected = out.bleConnected;
+  brief.powerValid = out.powerValid;
+  brief.espNowEncrypted = out.espNowEncrypted;
+  brief.gridPowerW = out.gridPowerW;
+  return brief;
 }
 
 GatewayStatus GuestTelemetryView::status() const {
@@ -150,7 +167,9 @@ GatewayStatus GuestTelemetryView::status() const {
                      allows(auth::IGuestAccess::kTabGateway) ||
                      allows(auth::IGuestAccess::kTabWattcycle) ||
                      allows(auth::IGuestAccess::kTabSolar) ||
-                     allows(auth::IGuestAccess::kTabEcoFlow);
+                     allows(auth::IGuestAccess::kTabEcoFlow) ||
+                     allows(auth::IGuestAccess::kTabHome) ||
+                     allows(auth::IGuestAccess::kTabSmartMeter);
   if (!links) {
     return {};
   }

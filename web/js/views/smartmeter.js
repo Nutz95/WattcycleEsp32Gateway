@@ -64,9 +64,13 @@
       errEl.textContent = sm.error || "none";
     }
 
-    const samples =
-      smartHistory ||
-      (global.WattcycleSmartMeterHistory ? global.WattcycleSmartMeterHistory.all() : []);
+    const samples = Array.isArray(smartHistory)
+      ? smartHistory
+      : global.WattcycleGuest && global.WattcycleGuest.allows && !global.WattcycleGuest.allows("smartmeter")
+        ? []
+        : global.WattcycleSmartMeterHistory
+          ? global.WattcycleSmartMeterHistory.all()
+          : [];
     if (global.WattcycleHistoryCharts && global.WattcycleHistoryCharts.paintSmartMeter) {
       global.WattcycleHistoryCharts.paintSmartMeter(samples);
     }

@@ -17,9 +17,9 @@ constexpr uint32_t kSolar = auth::IGuestAccess::kTabSolar | kReports;
 constexpr uint32_t kEco = auth::IGuestAccess::kTabEcoFlow | kReports;
 constexpr uint32_t kTemps =
     auth::IGuestAccess::kTabWattcycle | auth::IGuestAccess::kTabTemperatures;
-/// Smart Meter has no guest Account bit yet — blank columns for every guest until
-/// `kTabSmartMeter` / Home lands (do not piggy-back Reports).
-constexpr uint32_t kSmartMeter = 0;
+/// Smart Meter day columns: dedicated tab, or Reports for energy costing.
+constexpr uint32_t kSmartMeter =
+    auth::IGuestAccess::kTabSmartMeter | kReports;
 
 constexpr uint32_t kGuestTabsByColumn[static_cast<size_t>(storage::HistoryCsvColumn::Count)] = {
     kAlways,     // Epoch

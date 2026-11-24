@@ -45,6 +45,16 @@
     });
   }
 
+  function guestTabLabel(name) {
+    if (name === "overview") {
+      return "bureau";
+    }
+    if (name === "smartmeter") {
+      return "smart meter";
+    }
+    return name;
+  }
+
   function ensureTabBoxes() {
     const host = document.getElementById("guestTabs");
     if (!host || host.dataset.built === "1") {
@@ -58,7 +68,7 @@
       input.type = "checkbox";
       input.dataset.tab = name;
       label.appendChild(input);
-      label.appendChild(document.createTextNode(" " + name));
+      label.appendChild(document.createTextNode(" " + guestTabLabel(name)));
       host.appendChild(label);
       input.addEventListener("change", saveGuest);
     });

@@ -118,17 +118,20 @@
           : window.WattcycleEcoflowHistory.all();
 
       const sm = data.smartMeter || {};
-      const guestSession = !!(window.WattcycleAuth && window.WattcycleAuth.guest);
-      const smartHistory =
-        !guestSession &&
-        sm.linkFresh &&
-        sm.bleConnected &&
-        sm.powerValid &&
-        window.WattcycleSmartMeterHistory
+      const mayUseSmHistory =
+        window.WattcycleGuest && window.WattcycleGuest.allows
+          ? window.WattcycleGuest.allows("smartmeter")
+          : true;
+      const smartHistory = !mayUseSmHistory
+        ? []
+        : sm.linkFresh &&
+            sm.bleConnected &&
+            sm.powerValid &&
+            window.WattcycleSmartMeterHistory
           ? window.WattcycleSmartMeterHistory.pushSample({
               t: Date.now(),
               p: sm.gridPowerW,
-              wh: sm.gridEnergyWh
+              wh: sm.energyValid ? sm.gridEnergyWh : undefined
             })
           : window.WattcycleSmartMeterHistory
             ? window.WattcycleSmartMeterHistory.all()
@@ -179,7 +182,8 @@
         tab.hidden = false;
         return;
       }
-      if (name === "camera" || name === "plugs" || name === "smoke" || name === "smartmeter") {
+      // Camera / plugs / smoke stay signed-in-only (not in WattcycleGuestTabs).
+      if (name === "camera" || name === "plugs" || name === "smoke") {
         tab.hidden = true;
         return;
       }
@@ -199,6 +203,7 @@
 
   async function refreshGuest() {
     if (!window.WattcycleAuth || !window.WattcycleAuth.guest) {
+      window.WattcycleGuest.mask = 0;
       applyGuest(false, 0);
       return;
     }
@@ -214,10 +219,22 @@
     } catch (error) {
       mask = 0;
     }
+    window.WattcycleGuest.mask = mask;
     applyGuest(true, mask);
   }
 
-  window.WattcycleGuest = { refresh: refreshGuest };
+  function guestAllows(name) {
+    if (!window.WattcycleAuth || !window.WattcycleAuth.guest) {
+      return true;
+    }
+    const api = window.WattcycleGuestTabsApi;
+    if (!api || typeof api.maskAllows !== "function") {
+      return false;
+    }
+    return api.maskAllows(window.WattcycleGuest.mask || 0, name);
+  }
+
+  window.WattcycleGuest = { refresh: refreshGuest, mask: 0, allows: guestAllows };
 
   function startDashboard() {
     window.WattcycleAuth.showApp();

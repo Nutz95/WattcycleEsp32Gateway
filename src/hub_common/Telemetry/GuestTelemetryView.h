@@ -20,7 +20,7 @@ class GuestTelemetryView : public ITelemetryReader {
   SolarBridgeTelemetry solar() const override;
   /// EcoFlow snapshot (brief for overview, full for the ecoflow tab).
   EcoFlowBridgeTelemetry ecoflow() const override;
-  /// Smart Meter snapshot (overview / dashboard only for now).
+  /// Smart Meter: brief for Home, full for Smart Meter tab; empty otherwise.
   SmartMeterBridgeTelemetry smartMeter() const override;
   /// Link flags without STA IP / MACs / web port for guests.
   GatewayStatus status() const override;

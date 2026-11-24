@@ -194,7 +194,13 @@
         global.WattcycleHistory.mergeSamples(parsed.pack);
         global.WattcycleSolarHistory.mergeSamples(parsed.solar);
         global.WattcycleEcoflowHistory.mergeSamples(parsed.eco);
-        if (global.WattcycleSmartMeterHistory && parsed.smart) {
+        if (
+          global.WattcycleSmartMeterHistory &&
+          parsed.smart &&
+          (!global.WattcycleGuest ||
+            !global.WattcycleGuest.allows ||
+            global.WattcycleGuest.allows("smartmeter"))
+        ) {
           global.WattcycleSmartMeterHistory.mergeSamples(parsed.smart);
         }
         activeDay = "";
@@ -215,7 +221,11 @@
         dayOverlayPack = parsed.pack;
         dayOverlaySolar = parsed.solar;
         dayOverlayEco = parsed.eco;
-        dayOverlaySmart = parsed.smart || [];
+        const maySm =
+          !global.WattcycleGuest ||
+          !global.WattcycleGuest.allows ||
+          global.WattcycleGuest.allows("smartmeter");
+        dayOverlaySmart = maySm ? parsed.smart || [] : [];
         if (global.WattcycleHistoryPlugs) {
           await global.WattcycleHistoryPlugs.loadDay(date);
         }
@@ -327,11 +337,19 @@
       activeDay && dayOverlayEco !== null
         ? dayOverlayEco
         : ecoflowHistory || global.WattcycleEcoflowHistory.all();
-    const smHist =
-      activeDay && dayOverlaySmart !== null
+    const maySm =
+      !global.WattcycleGuest ||
+      !global.WattcycleGuest.allows ||
+      global.WattcycleGuest.allows("smartmeter");
+    const smHist = !maySm
+      ? []
+      : activeDay && dayOverlaySmart !== null
         ? dayOverlaySmart
-        : smartHistory ||
-          (global.WattcycleSmartMeterHistory ? global.WattcycleSmartMeterHistory.all() : []);
+        : Array.isArray(smartHistory)
+          ? smartHistory
+          : global.WattcycleSmartMeterHistory
+            ? global.WattcycleSmartMeterHistory.all()
+            : [];
     global.WattcycleHistoryCharts.paintPack(pack, lastTotalAh);
     global.WattcycleHistoryCharts.paintSolar(solar);
     global.WattcycleHistoryCharts.paintEco(ecoHist);
