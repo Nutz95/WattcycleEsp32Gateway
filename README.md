@@ -44,7 +44,7 @@ Prefer `.\scripts\pair_espnow_link.ps1` for first-time MAC + PMK setup, then
 `.\scripts\flash.ps1 -Target All` (includes EcoFlow S3 when `EcoflowBridgePort` is set).
 
 The SPA (`data/`) is flashed into hub **LittleFS**. Optional **SD** on the M5 holds
-daily CSV history (`/history/YYYY/MM/YYYY-MM-DD.csv`, UTC dates; older flat files stay readable; v2 adds pack Ah/MOS/PCB and solar Wh/Ah).
+daily CSV history (`/history/YYYY/MM/YYYY-MM-DD.csv`, UTC dates; older flat files stay readable; v2 adds pack Ah/MOS/PCB and solar Wh/Ah; v3 EcoFlow ports; v4 Smart Meter Dual CT grid W / Wh).
 
 ---
 
@@ -423,7 +423,7 @@ classDiagram
 
 Each target’s `main.cpp` constructs concrete adapters and injects them into that target’s `GatewayApplication` (interfaces only); auth `begin()` runs in `main` before the composition root.
 Auth is ISP-split: `EspWebGateway` depends on `IAuthSessionService` (login/setup start only — physical confirm/reset stay private on `AuthService`); display/buttons use `IAuthPhysicalConfirm` + shared `auth::AuthPrompt`.
-Browser chart history is **localStorage** (up to 24 h): live samples append continuously, and the History tab can **merge today’s SD CSV** (UTC day files under `/history/`) into that store so charts are complete after login. Picking another day in the list loads that CSV into the charts (gzip + IndexedDB day cache). CSV **v1** days only have pack/solar V·I·P; **v2** (current hub) also stores pack Ah/MOS/PCB and solar Wh/Ah. The dedicated **Wattcycle** tab shows pack live metrics + charts (no cell grid). **Reports** (signed-in) aggregates cached days and optional tariff costing.
+Browser chart history is **localStorage** (up to 24 h): live samples append continuously, and the History tab can **merge today’s SD CSV** (UTC day files under `/history/`) into that store so charts are complete after login. Picking another day in the list loads that CSV into the charts (gzip + IndexedDB day cache). CSV **v1** days only have pack/solar V·I·P; **v2** adds pack Ah/MOS/PCB and solar Wh/Ah; **v3** EcoFlow SoC/ports; **v4** Smart Meter Dual CT (`sm_ok,sm_grid_w,sm_energy_wh`). The **Bureau** tab is the office Delta 3 flow; **Home** is the house diagram (Smart Meter grid + plugs + AC5000 stub + Other residual). The **Smart Meter** tab charts today’s grid power/energy; History has a Smart Meter sub-tab for the selected SD day (gzip + IndexedDB). The dedicated **Wattcycle** tab shows pack live metrics + charts (no cell grid). **Reports** (signed-in) aggregates cached days and optional tariff costing.
 M5 overview clock uses local time via `POSIX_TIMEZONE` (default Europe/Paris `CET-1CEST,M3.5.0,M10.5.0/3`); SD filenames stay UTC.
 `scripts/check_guardrails.ps1` wraps shared `tools/esp_cpp_guardrails` (from sibling [CursorCodingSkills](../CursorCodingSkills); deploy with `.\deploy.ps1 -ProjectPath` this repo). It fails if files grow past limits, nested classes appear, a header under the opted-in trees defines more than one type, `UNIT_TEST` leaks into headers, or concrete adapter headers leak outside `main.cpp` / their domain. The P4 hub is one of those trees.
 

@@ -63,7 +63,9 @@ Shared wire protocols and utils live in `src/common/` (`Xt369pEspNowProtocol`, `
 - Classic **ESP32** (`ESP32-D0WDQ6`) for TTGO hubs/bridges; **ESP32-S3** for Pocket-Dongle BMS + EcoFlow (BLE only — no Classic SPP).
 - Default ports: M5 hub **COM23**, BMS TTGO **COM19**, BMS Pocket-Dongle **COM7**, XT **COM22**, EcoFlow Pocket-Dongle **COM8**.
 - TTGO display: ST7789V pins MOSI=19, SCLK=18, CS=5, DC=16, RST=23, BL=4.
-- Pocket-Dongle-S3-0.96 display: ST7735 80×160 pins MOSI=11, SCLK=10, CS=12, DC=13, RST=14; backlight hard-wired (no GPIO); button GPIO0. Skill: `esp-pocket-dongle-s3-096-display`.
+- Dongle HAL: `src/boards/dongle_s3/` — `PinsPocketClone096.h` (Pocket-Dongle-S3-0.96 clone, default BMS/EcoFlow) vs `PinsLilygoOfficial.h` (official LilyGO T-Dongle-S3 + APA102); pick with `BOARD_DONGLE_POCKET` / `BOARD_DONGLE_LILYGO` via `ActiveBoardPins.h`.
+- Pocket clone display: ST7735 80×160 pins MOSI=11, SCLK=10, CS=12, DC=13, RST=14; backlight hard-wired (no GPIO); button GPIO0. Skill: `esp-pocket-dongle-s3-096-display`.
+- Official LilyGO T-Dongle-S3: ST7735 pins MOSI=3, SCLK=5, CS=4, DC=2, RST=1, BL=38 (active LOW), APA102 DI=40/CI=39; smoke env `bridge_tdongle_lilygo_tft_smoke` (default COM28 USB CDC).
 - Protocol refs: [qume/wattcycle_ble](https://github.com/qume/wattcycle_ble); `docs/XT369P_PROTOCOL.md`.
 
 ### Documentation style
@@ -105,7 +107,8 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 
 ## Learned User Preferences
 
-- P4 panel bottom menu order: Overview first, Camera second, then domain pages (Plugs/Smoke/…), Account last; keep Link outside the scrolling menu.
+- P4 panel bottom menu order: Bureau (Overview) first, Home second, Camera third, then domain pages (Plugs/Smoke/…), Account last; keep Link outside the scrolling menu.
+- Bureau overview grid is EcoFlow Delta 3 AC-in only; Home overview is Smart Meter grid + plugs + AC5000 stub + Other (grid − plugs − AC5000).
 - Web hub menu: Reports sits just before Account; guest can enable a Reports tab bit (`kTabReports`) independently of History.
 - Shelly smoke authorize/config UX should mirror plugs but stay a separate smoke-detector domain stack — do not fold smoke into plugs.
 - After meaningful P4/web work, run thermo-nuclear code-quality review and prefer atomic commits.
@@ -118,3 +121,4 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 - Shelly Plug M Gen3 and Shelly Plus Smoke share UDP **2267** NotifyStatus demux on P4; plugs whitelist `/plugs.cfg`, smoke whitelist `/smoke.cfg`; smoke device ids use the `shellyplussmoke-` prefix.
 - Authorized smoke detectors use a ~48 h online stale window because the hardware sleeps between reports; web Smoke tab + overview strip, panel Smoke page + overview LED card (click → Smoke page).
 - P4 web includes energy reports plus gzip-compressed history download with browser-side cache (today’s report stays refreshable).
+- EcoFlow Smart Meter Dual CT (ES81) bridge: LilyGO `bridge_ecoflow_smartmeter` (COM28), bk622 fields 515/616 → grid W, ESP-NOW magic `EFSM`; hub peer env `ESPNOW_SMARTMETER_BRIDGE_MAC` / `P4_SMARTMETER_MAC`.
