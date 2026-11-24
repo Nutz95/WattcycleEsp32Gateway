@@ -35,6 +35,9 @@ class EcoFlowBleClient : public IEcoFlowBleClient {
   /// Mutex-protected copy for cross-task ESP-NOW / serial heartbeat.
   EcoFlowBleSnapshot snapshot() const override;
 
+  /// Forward DisplayPropertyUpload payloads to a product-specific decoder (ES81).
+  void setDisplayUploadHook(EcoFlowBleAuth::DisplayUploadHook hook, void* user);
+
   /// Forward notify bytes into auth (NimBLE callback path).
   void onNotify(const uint8_t* data, size_t length);
 

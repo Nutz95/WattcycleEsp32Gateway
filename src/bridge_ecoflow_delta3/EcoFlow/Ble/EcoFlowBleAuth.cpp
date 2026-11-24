@@ -30,6 +30,11 @@ void logHex(const char* label, const uint8_t* data, size_t length) {
 }
 }  // namespace
 
+void EcoFlowBleAuth::setDisplayUploadHook(DisplayUploadHook hook, void* user) {
+  displayUploadHook_ = hook;
+  displayUploadUser_ = user;
+}
+
 void EcoFlowBleAuth::reset() {
   state_ = State::Idle;
   rxLength_ = 0;

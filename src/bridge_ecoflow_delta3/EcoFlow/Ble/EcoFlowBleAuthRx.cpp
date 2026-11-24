@@ -234,6 +234,9 @@ bool EcoFlowBleAuth::handleDisplayUpload(const EcoFlowPacket& packet) {
     telemetry_.updatedAtMs = millis();
     logTelemetrySnapshot();
   }
+  if (displayUploadHook_ != nullptr) {
+    displayUploadHook_(displayUploadUser_, packet.payload, packet.payloadLength);
+  }
   return true;
 }
 

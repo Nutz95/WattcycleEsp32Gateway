@@ -53,3 +53,8 @@ namespace ecoflow::util {
 using wattcycle::util::hexNibble;
 using wattcycle::util::parseMacAddress;
 }
+
+namespace ecoflow_smartmeter::util {
+using wattcycle::util::hexNibble;
+using wattcycle::util::parseMacAddress;
+}

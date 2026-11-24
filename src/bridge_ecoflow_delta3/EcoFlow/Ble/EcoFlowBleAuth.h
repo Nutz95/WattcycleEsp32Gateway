@@ -25,8 +25,12 @@ class EcoFlowBleAuth {
     Failed,
   };
 
+  using DisplayUploadHook = void (*)(void* user, const uint8_t* payload, size_t length);
+
   /// Clear handshake state, buffers, and telemetry snapshot.
   void reset();
+  /// Optional hook for product-specific DisplayPropertyUpload parsers (e.g. ES81 bk622).
+  void setDisplayUploadHook(DisplayUploadHook hook, void* user);
   /// Wire GATT write path and EcoFlow account identifiers for MD5 auth.
   void configure(WriteFn writeFn, void* writeUser, const char* serial, const char* userId);
   /// Send local ECDH public key and enter WaitPeerPubKey.
@@ -64,6 +68,8 @@ class EcoFlowBleAuth {
 
   WriteFn writeFn_ = nullptr;
   void* writeUser_ = nullptr;
+  DisplayUploadHook displayUploadHook_ = nullptr;
+  void* displayUploadUser_ = nullptr;
   char serial_[24] = {};
   char userId_[24] = {};
   char lastError_[96] = {};

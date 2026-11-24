@@ -26,3 +26,7 @@ using wattcycle::util::copyCString;
 namespace ecoflow::util {
 using wattcycle::util::copyCString;
 }
+
+namespace ecoflow_smartmeter::util {
+using wattcycle::util::copyCString;
+}

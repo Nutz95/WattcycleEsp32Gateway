@@ -135,6 +135,11 @@ EcoFlowBleSnapshot EcoFlowBleClient::snapshot() const {
   return publishSnapshot_;
 }
 
+void EcoFlowBleClient::setDisplayUploadHook(EcoFlowBleAuth::DisplayUploadHook hook, void* user) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auth_.setDisplayUploadHook(hook, user);
+}
+
 void EcoFlowBleClient::refreshPublishSnapshotLocked() {
   publishSnapshot_.telemetry = auth_.telemetry();
   publishSnapshot_.connected = connected_;
