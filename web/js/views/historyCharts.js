@@ -135,9 +135,48 @@
     });
   }
 
+  function paintSmartMeter(smartHist) {
+    const hist = global.WattcycleSmartMeterHistory;
+    drawChart(
+      "chartHistSmPower",
+      seriesFrom(hist, smartHist, [{ name: "Grid", key: "p", color: "#60a5fa" }]),
+      {
+        unit: "W",
+        yDigits: 0,
+        signed: true,
+        legend: "+ import / − export",
+        positiveColor: "#f0b429",
+        negativeColor: "#3ecf8e",
+      }
+    );
+    drawChart(
+      "chartHistSmEnergy",
+      seriesFrom(hist, smartHist, [{ name: "Wh", key: "wh", color: "#c084fc" }]),
+      { unit: "Wh", yDigits: 0 }
+    );
+    drawChart(
+      "chartSmPagePower",
+      seriesFrom(hist, smartHist, [{ name: "Grid", key: "p", color: "#60a5fa" }]),
+      {
+        unit: "W",
+        yDigits: 0,
+        signed: true,
+        legend: "+ import / − export",
+        positiveColor: "#f0b429",
+        negativeColor: "#3ecf8e",
+      }
+    );
+    drawChart(
+      "chartSmPageEnergy",
+      seriesFrom(hist, smartHist, [{ name: "Wh", key: "wh", color: "#c084fc" }]),
+      { unit: "Wh", yDigits: 0 }
+    );
+  }
+
   global.WattcycleHistoryCharts = {
     paintPack: paintPack,
     paintSolar: paintSolar,
     paintEco: paintEco,
+    paintSmartMeter: paintSmartMeter,
   };
 })(window);

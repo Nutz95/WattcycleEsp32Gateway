@@ -1,0 +1,35 @@
+<section class="view" data-view="smartmeter" hidden>
+  <header class="page-head">
+    <p class="brand">Smart Meter</p>
+    <hr class="brand-rule" />
+    <p class="page-title">EcoFlow Dual CT</p>
+    <p class="tagline" id="smartMeterPageSummary">Waiting for ESP-NOW bridge…</p>
+  </header>
+  <header class="hero">
+    <p class="eyebrow">Grid power</p>
+    <h1 id="smartMeterPageGrid">-- W</h1>
+  </header>
+  <div class="metrics">
+    <article><span>Link</span><strong id="smartMeterPageLink">--</strong></article>
+    <article><span>Meter BLE</span><strong id="smartMeterPageBle">--</strong></article>
+    <article><span>ESP-NOW crypto</span><strong id="smartMeterPageEnc">--</strong></article>
+    <article><span>Today energy</span><strong id="smartMeterPageEnergy">-- Wh</strong></article>
+    <article><span>Seq</span><strong id="smartMeterPageSeq">--</strong></article>
+    <article><span>Tel count</span><strong id="smartMeterPageTel">--</strong></article>
+    <article><span>Bridge error</span><strong id="smartMeterPageErr">--</strong></article>
+  </div>
+  <div class="charts-toolbar">
+    <p class="hint">Today’s grid power / energy (browser cache + SD gzip when available).</p>
+  </div>
+  <div class="charts">
+    <figure>
+      <figcaption>Grid power (today)</figcaption>
+      <canvas id="chartSmPagePower" width="860" height="120"></canvas>
+    </figure>
+    <figure>
+      <figcaption>Grid energy (today)</figcaption>
+      <canvas id="chartSmPageEnergy" width="860" height="120"></canvas>
+    </figure>
+  </div>
+  <p class="hint">+W = import from grid, −W = export. Encryption should read <em>secured</em> when PMK matches the hub. History tab → Smart Meter for other SD days.</p>
+</section>

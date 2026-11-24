@@ -1,0 +1,55 @@
+<section class="view" data-view="home" hidden>
+  <header class="page-head">
+    <p class="brand">WattCycle</p>
+    <hr class="brand-rule" />
+    <p class="page-title">Home</p>
+    <p class="tagline" id="homeFlowSummary">House power flow — waiting for Smart Meter / plugs…</p>
+  </header>
+  <div class="system-flow-wrap">
+    <svg class="system-flow" viewBox="0 0 360 300" role="group" aria-labelledby="homeFlowTitle"
+         aria-describedby="homeFlowDesc" preserveAspectRatio="xMidYMin meet">
+      <title id="homeFlowTitle">House power flow</title>
+      <desc id="homeFlowDesc">Smart Meter grid, Shelly plugs, EcoFlow AC5000, and residual Other</desc>
+      <defs>
+        <marker id="homeFlowArrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 Z" fill="currentColor" />
+        </marker>
+      </defs>
+
+      <path id="homeEdgeGridPlugs" class="flow-edge" d="M 100 72 L 70 120" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgeGridAc" class="flow-edge" d="M 180 72 V 120" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgeGridOther" class="flow-edge" d="M 260 72 L 290 120" marker-end="url(#homeFlowArrow)" />
+
+      <g id="homeNodeGrid" class="flow-node flow-node-hub flow-node-link link-down" data-goto="smartmeter"
+         role="button" tabindex="0" aria-label="Open Smart Meter" transform="translate(108,8)">
+        <rect width="144" height="64" rx="10" />
+        <text x="72" y="22" text-anchor="middle" class="flow-node-title">Grid</text>
+        <text x="72" y="40" text-anchor="middle" class="flow-node-sub">Smart Meter</text>
+        <text x="72" y="56" text-anchor="middle" class="flow-node-sub" id="homeLblGridW">-- W</text>
+      </g>
+
+      <g id="homeNodePlugs" class="flow-node flow-node-link link-down" data-goto="plugs"
+         role="button" tabindex="0" aria-label="Open Plugs" transform="translate(16,128)">
+        <rect width="108" height="56" rx="8" />
+        <text x="54" y="22" text-anchor="middle" class="flow-node-title">Plugs</text>
+        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblPlugsW">-- W</text>
+      </g>
+
+      <g id="homeNodeAc5000" class="flow-node" transform="translate(126,128)">
+        <rect width="108" height="56" rx="8" />
+        <text x="54" y="22" text-anchor="middle" class="flow-node-title">AC5000</text>
+        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblAc5000W">soon</text>
+      </g>
+
+      <g id="homeNodeOther" class="flow-node" transform="translate(236,128)">
+        <rect width="108" height="56" rx="8" />
+        <text x="54" y="22" text-anchor="middle" class="flow-node-title">Other</text>
+        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblOtherW">-- W</text>
+      </g>
+
+      <text class="flow-label" x="180" y="210" text-anchor="middle" id="homeLblBalance"></text>
+    </svg>
+  </div>
+  <div class="metrics" id="homePlugList"></div>
+  <p class="hint">Other = Smart Meter grid − sum(plugs) − AC5000. +W import · −W export. AC5000 waits for its bridge.</p>
+</section>

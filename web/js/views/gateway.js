@@ -65,6 +65,7 @@
       ntpEl.className = ntpOk ? "ok" : "bad";
     }
     const ecoflowMacEl = document.getElementById("ecoflowBridgeMac");
+    const smartMacEl = document.getElementById("smartMeterBridgeMac");
     if (deviceInfo) {
       document.getElementById("hubStaMac").textContent = deviceInfo.hubStaMac || "--";
       document.getElementById("bmsBridgeMac").textContent = deviceInfo.bmsBridgeMac || "--";
@@ -72,8 +73,12 @@
       if (ecoflowMacEl) {
         ecoflowMacEl.textContent = deviceInfo.ecoflowBridgeMac || "--";
       }
-    } else if (ecoflowMacEl) {
-      ecoflowMacEl.textContent = "--";
+      if (smartMacEl) {
+        smartMacEl.textContent = deviceInfo.smartMeterBridgeMac || "--";
+      }
+    } else {
+      if (ecoflowMacEl) ecoflowMacEl.textContent = "--";
+      if (smartMacEl) smartMacEl.textContent = "--";
     }
 
     const bleLive = !!gateway.telemetryFresh;
@@ -135,6 +140,33 @@
     );
     const ecoErr = document.getElementById("ecoflowError");
     if (ecoErr) ecoErr.textContent = eco.error || "none";
+
+    const sm = data.smartMeter || {};
+    const smLink = !!(gateway.smartMeterLink || sm.linkFresh);
+    setLink("smartMeterLinkGw", smLink, smLink ? "fresh" : "stale/down");
+    const smEncrypted = !!sm.espNowEncrypted;
+    const smEncLabel = smLink || smEncrypted
+      ? (smEncrypted ? "secured (PMK)" : "plaintext")
+      : "--";
+    setLink("smartMeterEncGw", smEncrypted, smEncLabel);
+    if (!smEncrypted && smLink) {
+      const encEl = document.getElementById("smartMeterEncGw");
+      if (encEl) encEl.className = "warn";
+    }
+    setLink(
+      "smartMeterBleGw",
+      smLink && !!sm.bleConnected,
+      smLink ? (sm.bleConnected ? "connected" : "down") : "no link"
+    );
+    const smGrid = document.getElementById("smartMeterGridGw");
+    if (smGrid) {
+      smGrid.textContent = sm.powerValid
+        ? Math.round(Number(sm.gridPowerW)) + " W"
+        : "-- W";
+      smGrid.className = smLink && sm.powerValid ? "ok" : "bad";
+    }
+    const smErr = document.getElementById("smartMeterError");
+    if (smErr) smErr.textContent = sm.error || "none";
   }
 
   global.WattcycleViews = global.WattcycleViews || {};

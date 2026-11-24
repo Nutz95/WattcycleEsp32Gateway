@@ -6,6 +6,7 @@
   let dayOverlayPack = null;
   let dayOverlaySolar = null;
   let dayOverlayEco = null;
+  let dayOverlaySmart = null;
   let loadingDay = false;
   let catalogGeneration = 0;
   let monthFollowsYear = false;
@@ -193,10 +194,14 @@
         global.WattcycleHistory.mergeSamples(parsed.pack);
         global.WattcycleSolarHistory.mergeSamples(parsed.solar);
         global.WattcycleEcoflowHistory.mergeSamples(parsed.eco);
+        if (global.WattcycleSmartMeterHistory && parsed.smart) {
+          global.WattcycleSmartMeterHistory.mergeSamples(parsed.smart);
+        }
         activeDay = "";
         dayOverlayPack = null;
         dayOverlaySolar = null;
         dayOverlayEco = null;
+        dayOverlaySmart = null;
         if (global.WattcycleHistoryPlugs) {
           await global.WattcycleHistoryPlugs.loadDay(date);
         }
@@ -210,6 +215,7 @@
         dayOverlayPack = parsed.pack;
         dayOverlaySolar = parsed.solar;
         dayOverlayEco = parsed.eco;
+        dayOverlaySmart = parsed.smart || [];
         if (global.WattcycleHistoryPlugs) {
           await global.WattcycleHistoryPlugs.loadDay(date);
         }
@@ -265,6 +271,16 @@
         global.WattcycleEcoflowHistory.clear();
       });
     }
+    const clearSmart = document.getElementById("clearSmartMeterHistoryBtn");
+    if (clearSmart) {
+      clearSmart.addEventListener("click", function () {
+        if (global.WattcycleSmartMeterHistory) {
+          global.WattcycleSmartMeterHistory.clear();
+        }
+        dayOverlaySmart = null;
+        activeDay = "";
+      });
+    }
     const yearEl = document.getElementById("historyYearSelect");
     const monthEl = document.getElementById("historyMonthSelect");
     if (yearEl) {
@@ -286,6 +302,7 @@
           dayOverlayPack = null;
           dayOverlaySolar = null;
           dayOverlayEco = null;
+          dayOverlaySmart = null;
           if (global.WattcycleHistoryPlugs) {
             global.WattcycleHistoryPlugs.loadDay(utcDayString(Date.now()));
           }
@@ -299,7 +316,7 @@
     refreshSdDays();
   }
 
-  function renderHistory(data, packHistory, solarHistory, ecoflowHistory) {
+  function renderHistory(data, packHistory, solarHistory, ecoflowHistory, smartHistory) {
     bind();
     if (data.valid && typeof data.totalAh === "number" && data.totalAh > 0) {
       lastTotalAh = data.totalAh;
@@ -310,9 +327,17 @@
       activeDay && dayOverlayEco !== null
         ? dayOverlayEco
         : ecoflowHistory || global.WattcycleEcoflowHistory.all();
+    const smHist =
+      activeDay && dayOverlaySmart !== null
+        ? dayOverlaySmart
+        : smartHistory ||
+          (global.WattcycleSmartMeterHistory ? global.WattcycleSmartMeterHistory.all() : []);
     global.WattcycleHistoryCharts.paintPack(pack, lastTotalAh);
     global.WattcycleHistoryCharts.paintSolar(solar);
     global.WattcycleHistoryCharts.paintEco(ecoHist);
+    if (global.WattcycleHistoryCharts.paintSmartMeter) {
+      global.WattcycleHistoryCharts.paintSmartMeter(smHist);
+    }
     if (global.WattcycleHistoryPlugs) {
       global.WattcycleHistoryPlugs.render();
     }

@@ -42,7 +42,7 @@ function Minify-Js([string]$text) {
 
 # HTML: inject view fragments (UTF-8 in, UTF-8 out — never Windows ANSI)
 $html = Read-Utf8Text (Join-Path $webRoot "index.html")
-$views = @("overview", "dashboard", "solar", "wattcycle", "ecoflow", "history", "reports", "cells", "temperatures", "warnings", "gateway", "esp", "plugs", "smoke", "camera", "account")
+$views = @("overview", "home", "dashboard", "solar", "wattcycle", "ecoflow", "smartmeter", "history", "reports", "cells", "temperatures", "warnings", "gateway", "esp", "plugs", "smoke", "camera", "account")
 foreach ($view in $views) {
   $fragment = Read-Utf8Text (Join-Path $webRoot "views\$view.html")
   $html = $html.Replace("<!--VIEW:$view-->", $fragment.Trim())
@@ -116,10 +116,12 @@ $jsParts = @(
   "js\reports\reportsPeriodPaint.js",
   "js\reports\reportsTariffActions.js",
   "js\views\systemFlow.js",
+  "js\views\homeFlow.js",
   "js\views\dashboard.js",
   "js\views\solar.js",
   "js\views\wattcycle.js",
   "js\views\ecoflow.js",
+  "js\views\smartmeter.js",
   "js\views\historyPlugs.js",
   "js\views\historyCharts.js",
   "js\views\history.js",

@@ -52,13 +52,24 @@
     });
   }
 
+  function pushSmartMeterRow(smart, cols, t) {
+    if (cols.length < 24 || cols[21] !== "1") return;
+    smart.push({
+      t: t,
+      p: Number(cols[22]),
+      wh: Number(cols[23]),
+    });
+  }
+
   function parsePackDay(csv) {
     // v1: epoch,soc,pack_v,pack_a,pack_w,solar_v,solar_a,solar_w,pack_ok,solar_ok
     // v2: + pack_ah,mos_c,pcb_c,solar_wh,solar_ah + eco columns
+    // v4: + sm_ok,sm_grid_w,sm_energy_wh
     const pack = [];
     const solar = [];
     const eco = [];
-    if (!csv) return { pack: pack, solar: solar, eco: eco };
+    const smart = [];
+    if (!csv) return { pack: pack, solar: solar, eco: eco, smart: smart };
     const lines = csv.split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i].trim();
@@ -72,8 +83,9 @@
       if (cols[8] === "1") pushPackRow(pack, cols, t, hasExt);
       if (cols[9] === "1") pushSolarRow(solar, cols, t, hasExt);
       pushEcoRow(eco, cols, t);
+      pushSmartMeterRow(smart, cols, t);
     }
-    return { pack: pack, solar: solar, eco: eco };
+    return { pack: pack, solar: solar, eco: eco, smart: smart };
   }
 
   function parsePlugsDay(csv) {
@@ -103,8 +115,10 @@
     return byId;
   }
 
-  global.WattcycleHistoryCsvParse = {
+  const api = {
     parsePackDay: parsePackDay,
     parsePlugsDay: parsePlugsDay,
   };
+  global.WattcycleHistoryCsvParse = api;
+  global.WattcycleHistoryCsv = api;
 })(window);

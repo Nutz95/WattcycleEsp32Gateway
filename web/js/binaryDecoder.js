@@ -73,6 +73,7 @@
     data.esp = {};
     data.solar = {};
     data.ecoflow = {};
+    data.smartMeter = {};
     data.balancing = [];
     data.soc = u8(view, offset); offset += 1;
     data.soh = u8(view, offset); offset += 1;
@@ -314,7 +315,37 @@
     }
     if (cur.offset + 1 <= cur.bytes.length) {
       data.gateway.bmsEncrypted = (u8(cur.view, cur.offset) & 1) !== 0;
+      cur.offset += 1;
     }
+    data.smartMeter = data.smartMeter || {};
+    if (cur.offset + 49 > cur.bytes.length) {
+      return;
+    }
+    const view = cur.view;
+    let offset = cur.offset;
+    const smFlags = u8(view, offset); offset += 1;
+    data.smartMeter.linkFresh = (smFlags & 0x01) !== 0;
+    data.smartMeter.bleConnected = (smFlags & 0x02) !== 0;
+    data.smartMeter.powerValid = (smFlags & 0x04) !== 0;
+    data.smartMeter.energyValid = (smFlags & 0x08) !== 0;
+    data.smartMeter.espNowEncrypted = (smFlags & 0x10) !== 0;
+    data.smartMeter.bridgeEspValid = (smFlags & 0x20) !== 0;
+    data.gateway.smartMeterLink = data.smartMeter.linkFresh;
+    data.smartMeter.gridPowerW = i16(view, offset); offset += 2;
+    data.smartMeter.gridEnergyWh = u32(view, offset); offset += 4;
+    data.smartMeter.seq = u32(view, offset); offset += 4;
+    data.smartMeter.telemetryCount = u32(view, offset); offset += 4;
+    data.smartMeter.error = readFixedString(cur.bytes, offset, 24); offset += 24;
+    data.smartMeterBridgeEsp = {
+      cpu0: u8(view, offset),
+      cpu1: u8(view, offset + 1),
+      chipTemp: i16(view, offset + 2) / 10,
+      heapKb: u16(view, offset + 4),
+      uptimeSec: u32(view, offset + 6),
+      valid: data.smartMeter.bridgeEspValid,
+    };
+    offset += 10;
+    cur.offset = offset;
   }
 
   function decodeTelemetry(buffer) {

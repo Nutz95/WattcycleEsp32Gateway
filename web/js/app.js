@@ -117,7 +117,27 @@
             })
           : window.WattcycleEcoflowHistory.all();
 
+      const sm = data.smartMeter || {};
+      const guestSession = !!(window.WattcycleAuth && window.WattcycleAuth.guest);
+      const smartHistory =
+        !guestSession &&
+        sm.linkFresh &&
+        sm.bleConnected &&
+        sm.powerValid &&
+        window.WattcycleSmartMeterHistory
+          ? window.WattcycleSmartMeterHistory.pushSample({
+              t: Date.now(),
+              p: sm.gridPowerW,
+              wh: sm.gridEnergyWh
+            })
+          : window.WattcycleSmartMeterHistory
+            ? window.WattcycleSmartMeterHistory.all()
+            : [];
+
       window.WattcycleViews.overview(data);
+      if (window.WattcycleViews.home) {
+        window.WattcycleViews.home(data);
+      }
       if (window.WattcycleSmoke) {
         window.WattcycleSmoke.refreshOverview();
         if (window.WattcycleTempoOverview) {
@@ -128,7 +148,10 @@
       window.WattcycleViews.solar(data, solarHistory);
       window.WattcycleViews.wattcycle(data, packHistory);
       window.WattcycleViews.ecoflow(data);
-      window.WattcycleViews.history(data, packHistory, solarHistory, ecoflowHistory);
+      if (window.WattcycleViews.smartmeter) {
+        window.WattcycleViews.smartmeter(data, smartHistory);
+      }
+      window.WattcycleViews.history(data, packHistory, solarHistory, ecoflowHistory, smartHistory);
       window.WattcycleViews.cells(data);
       window.WattcycleViews.temperatures(data);
       window.WattcycleViews.warnings(data);
@@ -156,7 +179,7 @@
         tab.hidden = false;
         return;
       }
-      if (name === "camera" || name === "plugs" || name === "smoke") {
+      if (name === "camera" || name === "plugs" || name === "smoke" || name === "smartmeter") {
         tab.hidden = true;
         return;
       }

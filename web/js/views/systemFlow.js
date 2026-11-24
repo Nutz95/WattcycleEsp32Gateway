@@ -139,6 +139,7 @@
         : "Waiting for ESP-NOW / BLE telemetry…";
     }
 
+    // Bureau overview: grid edge is EcoFlow Delta 3 AC in only (office station).
     const acIn = eco.valid ? eco.acInputW : null;
     setText("lblGridAcIn", fmtW(acIn));
     setEdge("edgeGridEco", eco.valid && acIn > FLOW_EPS_W, false);
