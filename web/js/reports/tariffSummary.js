@@ -1,23 +1,33 @@
 (function (global) {
-  function renderValueCell(td, row) {
-    if (row.kind === "tempo-days") {
-      const wrap = document.createElement("div");
-      wrap.className = "tempo-day-chip-row";
-      wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J ·", row.today));
-      wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J+1 ·", row.tomorrow));
-      if (row.source) {
-        const src = document.createElement("span");
-        src.className = "hint";
-        src.textContent = " · " + row.source;
-        wrap.appendChild(src);
+  function renderTempoDays(td, row, hooks) {
+    const wrap = document.createElement("div");
+    wrap.className = "tempo-day-chip-row";
+    wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J ·", row.today));
+    wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J+1 ·", row.tomorrow));
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "link-btn tempo-cal-link";
+    open.textContent = row.sourceLabel || "Calendrier Tempo";
+    open.title = "Ouvrir le calendrier Tempo";
+    open.addEventListener("click", function () {
+      if (hooks && typeof hooks.onOpenCalendar === "function") {
+        hooks.onOpenCalendar();
       }
-      td.appendChild(wrap);
+    });
+    wrap.appendChild(document.createTextNode(" · "));
+    wrap.appendChild(open);
+    td.appendChild(wrap);
+  }
+
+  function renderValueCell(td, row, hooks) {
+    if (row.kind === "tempo-days") {
+      renderTempoDays(td, row, hooks);
       return;
     }
     td.textContent = row.value;
   }
 
-  function renderSummaryTable(container, config) {
+  function renderSummaryTable(container, config, hooks) {
     container.innerHTML = "";
     const table = document.createElement("table");
     table.className = "data-table tariff-summary-table";
@@ -31,7 +41,7 @@
       th.scope = "row";
       th.textContent = row.label;
       const td = document.createElement("td");
-      renderValueCell(td, row);
+      renderValueCell(td, row, hooks || {});
       tr.appendChild(th);
       tr.appendChild(td);
       tbody.appendChild(tr);

@@ -123,6 +123,26 @@
     rows.push({ label: "Tempo (catalogue)", value: "non chargé" });
   }
 
+  function tempoSourceLabel(cfg, sourceId) {
+    const id = String(sourceId || "");
+    if (!id) {
+      return "Calendrier Tempo";
+    }
+    const providers = (cfg && cfg.providers) || [];
+    for (let i = 0; i < providers.length; i += 1) {
+      if (providers[i] && providers[i].id === id) {
+        return providers[i].label || id;
+      }
+    }
+    if (id === "calendrier_tempo") {
+      return "Calendrier Tempo";
+    }
+    if (id === "api_couleur_tempo") {
+      return "API Couleur Tempo";
+    }
+    return id;
+  }
+
   function pushTempoDaysAndFee(cfg, rows) {
     const cal = cfg.tempoCalendar || {};
     rows.push({
@@ -131,6 +151,7 @@
       today: cal.today || "unknown",
       tomorrow: cal.tomorrow || "unknown",
       source: cal.source || null,
+      sourceLabel: tempoSourceLabel(cfg, cal.source),
     });
     rows.push({
       label: "Abonnement €/mois",

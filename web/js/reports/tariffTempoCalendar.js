@@ -84,6 +84,45 @@
     return { from: isoFromYmd(y - 1, 9, 1), to: isoFromYmd(y, 8, 31) };
   }
 
+  function reveal(host, status, api) {
+    if (!host || !api || !api.draft) {
+      return Promise.reject(new Error("calendar host missing"));
+    }
+    if (!host.hidden && host.childNodes.length) {
+      host.hidden = true;
+      if (status) status.textContent = "";
+      return Promise.resolve(api.draft);
+    }
+    if (status) status.textContent = "Chargement calendrier…";
+    host.hidden = false;
+    return pullCalendar(api.draft)
+      .then(function (next) {
+        Object.keys(next).forEach(function (key) {
+          api.draft[key] = next[key];
+        });
+        if (status) {
+          status.textContent =
+            "Jours: " +
+            Object.keys((next.tempoCalendar && next.tempoCalendar.byDate) || {}).length +
+            " officiels · " +
+            Object.keys((next.tempoCalendar && next.tempoCalendar.predicted) || {}).length +
+            " prévus";
+        }
+        global.WattcycleTariffTempoCalendarRender.render(host, next);
+        if (api.emit) api.emit();
+        if (api.refreshSummary) api.refreshSummary();
+        return next;
+      })
+      .catch(function (err) {
+        if (status) {
+          status.textContent =
+            "Échec calendrier: " + (err && err.message ? err.message : String(err));
+        }
+        host.hidden = true;
+        throw err;
+      });
+  }
+
   function attachButton(parent, api) {
     const wrap = document.createElement("div");
     wrap.className = "tempo-cal-panel";
@@ -96,32 +135,9 @@
     const status = document.createElement("p");
     status.className = "hint";
     btn.addEventListener("click", function () {
-      if (!host.hidden && host.childNodes.length) {
-        host.hidden = true;
-        return;
-      }
-      status.textContent = "Chargement calendrier…";
-      host.hidden = false;
-      pullCalendar(api.draft)
-        .then(function (next) {
-          Object.keys(next).forEach(function (key) {
-            api.draft[key] = next[key];
-          });
-          status.textContent =
-            "Jours: " +
-            Object.keys((next.tempoCalendar && next.tempoCalendar.byDate) || {}).length +
-            " officiels · " +
-            Object.keys((next.tempoCalendar && next.tempoCalendar.predicted) || {}).length +
-            " prévus";
-          global.WattcycleTariffTempoCalendarRender.render(host, next);
-          api.emit();
-          api.refreshSummary();
-        })
-        .catch(function (err) {
-          status.textContent =
-            "Échec calendrier: " + (err && err.message ? err.message : String(err));
-          host.hidden = true;
-        });
+      reveal(host, status, api).catch(function () {
+        // Status line already carries the error.
+      });
     });
     wrap.appendChild(btn);
     wrap.appendChild(status);
@@ -132,6 +148,7 @@
   global.WattcycleTariffTempoCalendar = {
     mergeHubCalendar: mergeHubCalendar,
     pullCalendar: pullCalendar,
+    reveal: reveal,
     attachButton: attachButton,
     countColors: countColors,
     shiftYear: shiftYear,

@@ -153,6 +153,20 @@
   width: 28%;
   white-space: nowrap;
 }
+.tempo-cal-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #3ecf8e);
+  cursor: pointer;
+  text-decoration: underline;
+  font: inherit;
+}
+.tempo-cal-link:hover,
+.tempo-cal-link:focus-visible {
+  color: #fff;
+}
 .tariff-probe-out {
   margin: 0.35rem 0 0;
   padding: 0.65rem 0.75rem;
