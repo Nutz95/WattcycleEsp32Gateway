@@ -21,6 +21,8 @@ class ITelemetryStore : public ITelemetryReader {
   virtual void updateEcoFlow(const EcoFlowBridgeTelemetry& ecoflow) = 0;
   /// Replace the latest Smart Meter (EFSM) bridge snapshot.
   virtual void updateSmartMeter(const SmartMeterBridgeTelemetry& smartMeter) = 0;
+  /// Replace the latest STREAM AC 5000 Modbus snapshot.
+  virtual void updateAc5000(const Ac5000Telemetry& ac5000) = 0;
   /// Hub Wi-Fi association and STA IP text.
   virtual void setWifiState(bool connected, const char* ipAddress) = 0;
   /// True after NTP has set a usable UTC clock.

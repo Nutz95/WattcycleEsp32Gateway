@@ -358,6 +358,27 @@ size_t BinaryTelemetryCodec::encode(const ITelemetryReader& store, uint8_t* buff
     writeU32(cursor, smartMeter.bridgeEsp.uptimeSeconds);
   }
 
+  // Optional AC5000 (26) + solar soft-day (8) trailer — atomic 34 bytes.
+  const auto ac5000 = store.ac5000();
+  if (static_cast<size_t>(cursor - buffer) + 34u <= capacity) {
+    uint8_t acFlags = 0;
+    if (ac5000.linkFresh) {
+      acFlags |= 0x01u;
+    }
+    if (ac5000.meterValid) {
+      acFlags |= 0x02u;
+    }
+    writeU8(cursor, acFlags);
+    writeU8(cursor, ac5000.socPercent);
+    writeI16(cursor, ac5000.batteryPowerW);
+    writeI16(cursor, ac5000.gridPowerW);
+    writeI16(cursor, ac5000.pvPowerW);
+    writeI16(cursor, ac5000.consumptionW);
+    writeFixedString(cursor, ac5000.lastError, 16);
+    writeU32(cursor, static_cast<uint32_t>(solar.energyWhToday * 1000.0f + 0.5f));
+    writeU32(cursor, static_cast<uint32_t>(solar.capacityAhToday * 1000.0f + 0.5f));
+  }
+
   const size_t written = static_cast<size_t>(cursor - buffer);
   if (written > capacity) {
     return 0;

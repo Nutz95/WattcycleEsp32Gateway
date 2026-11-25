@@ -44,6 +44,7 @@ void applyAlerts(P4TextPage& page, const P4AlertsFields& fields) {
 }
 
 void applyGateway(P4TextPage& page, const P4GatewayFields& fields) {
+  char line[24];
   setDetailValue(page.values[0], macOrDash(fields.hubMac), kInk);
   setDetailValue(page.values[1], macOrDash(fields.bmsMac), fields.bmsUp ? kAccent : kDanger);
   setDetailValue(page.values[2], macOrDash(fields.ecoMac), fields.ecoUp ? kAccent : kDanger);
@@ -51,6 +52,17 @@ void applyGateway(P4TextPage& page, const P4GatewayFields& fields) {
   setDetailValue(page.values[4], macOrDash(fields.smartMac), fields.smartUp ? kAccent : kDanger);
   setDetailValue(page.values[5], fields.wifiUp ? "up" : "down", fields.wifiUp ? kAccent : kDanger);
   setDetailValue(page.values[6], fields.guestOn ? "on" : "off", fields.guestOn ? kAccent : kMuted);
+  setDetailValue(page.values[7], fields.streamUp ? "live" : "down",
+                 fields.streamUp ? kAccent : kDanger);
+  if (fields.streamValid) {
+    std::snprintf(line, sizeof(line), "%d W", fields.streamBatteryW);
+    setDetailValue(page.values[8], line, kInk);
+  } else {
+    setDetailValue(page.values[8], "-- W", kMuted);
+  }
+  setDetailValue(page.values[9],
+                 fields.streamError[0] != '\0' ? fields.streamError : "none",
+                 fields.streamError[0] != '\0' ? kDanger : kMuted);
 }
 
 void formatUptime(char* line, size_t capacity, int seconds) {
@@ -113,12 +125,13 @@ void applyPlugs(P4TextPage& page, const P4PlugsFields& fields) {
       continue;
     }
     const char* name = fields.names[index][0] != '\0' ? fields.names[index] : "plug";
+    const char* feed = fields.streamAc[index] ? "AC" : "G";
     if (!fields.online[index]) {
-      std::snprintf(line, sizeof(line), "%s offline", name);
+      std::snprintf(line, sizeof(line), "%s[%s] off", name, feed);
       setDetailValue(page.values[row], line, kDanger);
       continue;
     }
-    std::snprintf(line, sizeof(line), "%s %.0fW %.0fWh", name, fields.watts[index],
+    std::snprintf(line, sizeof(line), "%s[%s] %.0fW %.0fWh", name, feed, fields.watts[index],
                   fields.whToday[index]);
     setDetailValue(page.values[row], line, fields.output[index] ? kAccent : kInk);
   }
@@ -172,6 +185,11 @@ void applyLink(P4TextPage& page, const P4PanelBoard& board) {
   setDetailValue(page.values[8], fields.smartUp ? "live" : "no link",
                  fields.smartUp ? kAccent : kDanger);
   setSecurityValue(page.values[9], fields.smartUp, fields.smartSecured);
+  setDetailValue(page.values[10], fields.streamUp ? "live" : "no link",
+                 fields.streamUp ? kAccent : kDanger);
+  setDetailValue(page.values[11],
+                 fields.streamError[0] != '\0' ? fields.streamError : (fields.streamUp ? "modbus" : "--"),
+                 fields.streamError[0] != '\0' ? kDanger : kMuted);
 }
 
 }  // namespace

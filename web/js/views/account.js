@@ -49,8 +49,14 @@
     if (name === "overview") {
       return "bureau";
     }
+    if (name === "ecoflow") {
+      return "EF Delta 3";
+    }
     if (name === "smartmeter") {
       return "smart meter";
+    }
+    if (name === "ac5000") {
+      return "EF Stream";
     }
     return name;
   }

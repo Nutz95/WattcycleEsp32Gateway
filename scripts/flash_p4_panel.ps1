@@ -112,6 +112,8 @@ Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyAuthorizedCf
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyAuthorizedCfg.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyConfigStore.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyConfigStore.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4SolarDayStore.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4SolarDayStore.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellySmokeConfigStore.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellySmokeConfigStore.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyUdp.cpp") (Join-Path $Stage "src")
@@ -124,6 +126,10 @@ Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EspHttpJsonRead.cpp"
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EspHttpJsonRead.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\TariffHubService.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\TariffHubService.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EcoflowAc5000ModbusClient.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\EcoflowAc5000ModbusClient.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4Ac5000Poll.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4Ac5000Poll.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\Display\P4ShellyBoardSync.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\Display\P4ShellyBoardSync.h") (Join-Path $Stage "src\Display")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4MicLevel.cpp") (Join-Path $Stage "src")
@@ -163,8 +169,12 @@ $HubSources = @(
     "src\hub_common\Telemetry\InMemoryTelemetryStore.cpp",
     "src\hub_common\Telemetry\BinaryTelemetryCodec.cpp",
     "src\hub_common\Telemetry\GuestTelemetryView.cpp",
+    "src\hub_common\Ac5000\Ac5000HoldingDecoder.cpp",
+    "src\hub_common\Ac5000\NullEcoflowAc5000Client.cpp",
+    "src\common\Modbus\ModbusTcpFrames.cpp",
     "src\hub_common\Time\NtpClock.cpp",
     "src\hub_common\HttpApi\EspWebGateway.cpp",
+    "src\hub_common\HttpApi\EspWebGatewayEtag.cpp",
     "src\hub_common\HttpApi\HttpReadDecision.cpp",
     "src\hub_common\HttpApi\GuestHistoryCsv.cpp",
     "src\hub_common\HttpApi\DayCsvBuffer.cpp",
@@ -203,6 +213,7 @@ $HubSources = @(
     "src\hub_common\Shelly\ShellySmokeNotifyParser.cpp",
     "src\hub_common\Shelly\ShellySmokeHub.cpp",
     "src\hub_common\Shelly\ShellySmokeHubAccess.cpp",
+    "src\hub_common\Solar\SolarDayTracker.cpp",
     "src\hub_common\Auth\AuthService.cpp",
     "src\hub_common\Auth\PasswordHasher.cpp",
     "src\hub_common\Auth\CredentialPolicy.cpp",
@@ -241,6 +252,22 @@ $bms = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_BMS_BRIDGE_MAC")
 $eco = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_ECOFLOW_BRIDGE_MAC")
 $solar = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_BRIDGE_MAC")
 $smart = ConvertTo-CStringLiteral (Read-UserEnv "ESPNOW_SMARTMETER_BRIDGE_MAC")
+$acHost = ConvertTo-CStringLiteral (Read-UserEnv "ECOFLOW_AC5000_HOST")
+if ([string]::IsNullOrEmpty($acHost)) {
+    $acHost = ConvertTo-CStringLiteral (Read-UserEnv "P4_AC5000_HOST")
+}
+$acPortRaw = Read-UserEnv "ECOFLOW_AC5000_PORT"
+if ([string]::IsNullOrEmpty($acPortRaw)) { $acPortRaw = Read-UserEnv "P4_AC5000_PORT" }
+if ([string]::IsNullOrEmpty($acPortRaw)) { $acPortRaw = "502" }
+$acUnitRaw = Read-UserEnv "ECOFLOW_AC5000_UNIT"
+if ([string]::IsNullOrEmpty($acUnitRaw)) { $acUnitRaw = Read-UserEnv "P4_AC5000_UNIT" }
+if ([string]::IsNullOrEmpty($acUnitRaw)) { $acUnitRaw = "1" }
+$acPort = 0
+$acUnit = 1
+[void][int]::TryParse($acPortRaw, [ref]$acPort)
+if ($acPort -le 0 -or $acPort -gt 65535) { $acPort = 502 }
+[void][int]::TryParse($acUnitRaw, [ref]$acUnit)
+if ($acUnit -lt 0 -or $acUnit -gt 255) { $acUnit = 1 }
 $secretHeader = @"
 #pragma once
 #define P4_WIFI_SSID "$ssid"
@@ -250,6 +277,9 @@ $secretHeader = @"
 #define P4_ECO_MAC "$eco"
 #define P4_SOLAR_MAC "$solar"
 #define P4_SMARTMETER_MAC "$smart"
+#define P4_AC5000_HOST "$acHost"
+#define P4_AC5000_PORT (($acPort))
+#define P4_AC5000_UNIT (($acUnit))
 "@
 $secretPath = Join-Path $Stage "src\P4BuildSecrets.h"
 $secretPending = "$secretPath.new"
@@ -260,7 +290,7 @@ if ($secretChanged) {
 } else {
     Remove-Item $secretPending -Force
 }
-Write-Host ("Radio secrets: ssidLen={0} passLen={1} pmkLen={2} peers={3}" -f $ssid.Length, $pass.Length, $pmk.Length, (@($bms, $eco, $solar, $smart) | Where-Object { $_ -ne "" }).Count)
+Write-Host ("Radio secrets: ssidLen={0} passLen={1} pmkLen={2} peers={3} ac5000HostLen={4}" -f $ssid.Length, $pass.Length, $pmk.Length, (@($bms, $eco, $solar, $smart) | Where-Object { $_ -ne "" }).Count, $acHost.Length)
 
 Write-Host "Compiling"
 $StageInclude = (($Stage -replace '\\', '/') + "/src")

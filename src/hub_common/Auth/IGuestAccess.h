@@ -11,7 +11,7 @@ class IGuestAccess {
 
   /// Guest-selectable dashboard tabs (bit order = `WattcycleGuestTabs` JS list).
   /// Camera / plugs / smoke stay signed-in-only. New bits append so old masks stay valid.
-  static constexpr uint32_t kTabCount = 14;
+  static constexpr uint32_t kTabCount = 15;
   static constexpr uint32_t kTabOverview = 1u << 0;
   static constexpr uint32_t kTabDashboard = 1u << 1;
   static constexpr uint32_t kTabSolar = 1u << 2;
@@ -26,6 +26,7 @@ class IGuestAccess {
   static constexpr uint32_t kTabReports = 1u << 11;
   static constexpr uint32_t kTabHome = 1u << 12;
   static constexpr uint32_t kTabSmartMeter = 1u << 13;
+  static constexpr uint32_t kTabAc5000 = 1u << 14;
   /// Every defined tab bit. A stored mask is clipped to this.
   static constexpr uint32_t kTabMask = (1u << kTabCount) - 1u;
   /// A new guest config grants no tabs until a signed-in user selects some.

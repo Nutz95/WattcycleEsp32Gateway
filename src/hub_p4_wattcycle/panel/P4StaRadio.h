@@ -7,6 +7,7 @@
 #include "EspNow/EcoFlowSmartMeterEspNowProtocol.h"
 #include "EspNow/WattcycleEspNowProtocol.h"
 #include "EspNow/Xt369pEspNowProtocol.h"
+#include "Solar/SolarDayTracker.h"
 #include "Telemetry/ITelemetryStore.h"
 
 namespace wattcycle::panel {
@@ -16,6 +17,8 @@ class P4StaRadio {
  public:
   /// Start the STA and peer MAC slots. Packets land in `store`.
   void begin(display::P4PanelBoard& board, telemetry::ITelemetryStore& store);
+  /// Soft UTC-day Wh/Ah tracker. Optional until SD baselines are ready.
+  void setSolarDayTracker(solar::SolarDayTracker* tracker);
   /// Returns true when the board should be painted again.
   bool loop(display::P4PanelBoard& board);
   /// Copy one forwarded ESP-NOW frame into the inbox. Runs on the hosted callback.
@@ -26,6 +29,7 @@ class P4StaRadio {
  private:
   bool startEspNow();
   bool applyPending();
+  bool enrichSolarDay();
   bool expireLinks();
   bool rememberStaIp(display::P4PanelBoard& board);
   /// One-shot coprocessor heap query. The hosted firmware has no CPU or temperature report.
@@ -35,6 +39,7 @@ class P4StaRadio {
   static void serviceTask(void* arg);
 
   telemetry::ITelemetryStore* store_ = nullptr;
+  solar::SolarDayTracker* solarDayTracker_ = nullptr;
   bool joinStarted_ = false;
   bool haveMac_ = false;
   bool toldJoinWithoutMac_ = false;

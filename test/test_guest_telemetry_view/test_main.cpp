@@ -85,11 +85,46 @@ void test_reports_alone_does_not_unlock_live_smart_meter() {
   TEST_ASSERT_EQUAL_INT16(0, sm.gridPowerW);
 }
 
+void test_home_gets_brief_ac5000() {
+  InMemoryTelemetryStore store;
+  wattcycle::telemetry::Ac5000Telemetry ac;
+  ac.linkFresh = true;
+  ac.meterValid = true;
+  ac.socPercent = 55;
+  ac.batteryPowerW = -300;
+  ac.gridPowerW = 100;
+  ac.pvPowerW = 200;
+  ac.consumptionW = 400;
+  std::snprintf(ac.lastError, sizeof(ac.lastError), "secret");
+  store.updateAc5000(ac);
+
+  GuestTelemetryView denied(store, IGuestAccess::kTabOverview);
+  TEST_ASSERT_FALSE(denied.ac5000().linkFresh);
+  TEST_ASSERT_EQUAL_INT16(0, denied.ac5000().batteryPowerW);
+
+  GuestTelemetryView home(store, IGuestAccess::kTabHome);
+  const auto brief = home.ac5000();
+  TEST_ASSERT_TRUE(brief.linkFresh);
+  TEST_ASSERT_TRUE(brief.meterValid);
+  TEST_ASSERT_EQUAL_UINT8(55, brief.socPercent);
+  TEST_ASSERT_EQUAL_INT16(-300, brief.batteryPowerW);
+  TEST_ASSERT_EQUAL_INT16(0, brief.gridPowerW);
+  TEST_ASSERT_EQUAL_STRING("", brief.lastError);
+
+  GuestTelemetryView tab(store, IGuestAccess::kTabAc5000);
+  const auto full = tab.ac5000();
+  TEST_ASSERT_TRUE(full.linkFresh);
+  TEST_ASSERT_EQUAL_INT16(100, full.gridPowerW);
+  TEST_ASSERT_EQUAL_INT16(200, full.pvPowerW);
+  TEST_ASSERT_EQUAL_STRING("", full.lastError);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_overview_alone_hides_smart_meter);
   RUN_TEST(test_home_gets_brief_grid_only);
   RUN_TEST(test_smartmeter_tab_gets_full_scrubbed);
   RUN_TEST(test_reports_alone_does_not_unlock_live_smart_meter);
+  RUN_TEST(test_home_gets_brief_ac5000);
   return UNITY_END();
 }

@@ -74,6 +74,7 @@
     data.solar = {};
     data.ecoflow = {};
     data.smartMeter = {};
+    data.ac5000 = {};
     data.balancing = [];
     data.soc = u8(view, offset); offset += 1;
     data.soh = u8(view, offset); offset += 1;
@@ -345,6 +346,35 @@
       valid: data.smartMeter.bridgeEspValid,
     };
     offset += 10;
+    cur.offset = offset;
+    data.ac5000 = data.ac5000 || {};
+    if (cur.offset + 26 > cur.bytes.length) {
+      return;
+    }
+    offset = cur.offset;
+    const acFlags = u8(view, offset); offset += 1;
+    data.ac5000.linkFresh = (acFlags & 0x01) !== 0;
+    data.ac5000.meterValid = (acFlags & 0x02) !== 0;
+    data.ac5000.socPercent = u8(view, offset); offset += 1;
+    data.ac5000.batteryPowerW = i16(view, offset); offset += 2;
+    data.ac5000.gridPowerW = i16(view, offset); offset += 2;
+    data.ac5000.pvPowerW = i16(view, offset); offset += 2;
+    data.ac5000.consumptionW = i16(view, offset); offset += 2;
+    data.ac5000.error = readFixedString(cur.bytes, offset, 16); offset += 16;
+    data.gateway.ac5000Link = data.ac5000.linkFresh;
+    cur.offset = offset;
+    readSolarDayTrailer(cur, data);
+  }
+
+  function readSolarDayTrailer(cur, data) {
+    if (cur.offset + 8 > cur.bytes.length) {
+      return;
+    }
+    const view = cur.view;
+    let offset = cur.offset;
+    data.solar = data.solar || {};
+    data.solar.energyWhToday = u32(view, offset) / 1000; offset += 4;
+    data.solar.capacityAhToday = u32(view, offset) / 1000; offset += 4;
     cur.offset = offset;
   }
 

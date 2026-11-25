@@ -64,8 +64,8 @@ void fillStations(P4PanelBoard& board, const telemetry::ITelemetryStore& store) 
   board.solar.watts = roundToInt(solar.powerW);
   board.solar.voltsMv = roundToInt(solar.voltageV * 1000.0f);
   board.solar.ampsMa = roundToInt(solar.currentA * 1000.0f);
-  board.solar.energyCWh = roundToInt(solar.energyWh * 100.0f);
-  board.solar.capacityCAh = roundToInt(solar.capacityAh * 100.0f);
+  board.solar.energyCWh = roundToInt(solar.energyWhToday * 100.0f);
+  board.solar.capacityCAh = roundToInt(solar.capacityAhToday * 100.0f);
   board.solar.tempDc = roundToInt(solar.temperatureC * 10.0f);
   board.eco.linkUp = eco.linkFresh && eco.bleConnected;
   board.eco.secured = eco.espNowEncrypted;
@@ -83,6 +83,12 @@ void fillStations(P4PanelBoard& board, const telemetry::ITelemetryStore& store) 
   board.gateway.solarUp = board.solar.linkUp;
   board.gateway.smartUp = smart.linkFresh && smart.bleConnected;
   board.gateway.smartSecured = smart.espNowEncrypted;
+  const auto stream = store.ac5000();
+  board.gateway.streamUp = stream.linkFresh;
+  board.gateway.streamValid = stream.linkFresh && stream.meterValid;
+  board.gateway.streamBatteryW = stream.batteryPowerW;
+  std::snprintf(board.gateway.streamError, sizeof(board.gateway.streamError), "%s",
+                stream.lastError);
 }
 
 }  // namespace

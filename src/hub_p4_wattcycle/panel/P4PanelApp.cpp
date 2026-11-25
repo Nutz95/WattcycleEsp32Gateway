@@ -12,8 +12,12 @@
 #include "Display/P4OverviewView.h"
 #include "Esp/EspHealthSampler.h"
 #include "HttpApi/EspWebGateway.h"
+#include "Ac5000/NullEcoflowAc5000Client.h"
+#include "EcoflowAc5000ModbusClient.h"
+#include "P4Ac5000Poll.h"
 #include "P4AuthTap.h"
 #include "P4BuildSecrets.h"
+#include "Display/P4LiveBoard.h"
 #include "P4MeterCommands.h"
 #include "P4SdHistory.h"
 #include "P4StaRadio.h"
@@ -23,6 +27,7 @@
 #include "Time/NtpClock.h"
 #include "esp_heap_caps.h"
 #include "driver/i2c_master.h"
+#include <WiFi.h>
 #include "P4CameraPage.h"
 #include "P4GuestAccess.h"
 #include "P4LiveView.h"
@@ -34,10 +39,12 @@
 #include "P4ShellyHistory.h"
 #include "P4ShellySmokeConfigStore.h"
 #include "P4ShellyUdp.h"
+#include "P4SolarDayStore.h"
 #include "EspHttpJsonClient.h"
 #include "TariffHubService.h"
 #include "Shelly/ShellyPlugHub.h"
 #include "Shelly/ShellySmokeHub.h"
+#include "Solar/SolarDayTracker.h"
 #include "lvgl.h"
 #include "pins_config.h"
 #include "src/lcd/st7701_lcd.h"
@@ -65,6 +72,8 @@ P4MicLevel micLevel;
 P4MeterCommands meterCommands;
 P4ShellyConfigStore shellyConfig;
 P4ShellySmokeConfigStore shellySmokeConfig;
+P4SolarDayStore solarDayStore;
+wattcycle::solar::SolarDayTracker solarDayTracker(&solarDayStore);
 wattcycle::shelly::ShellyPlugHub shellyHub(&shellyConfig);
 wattcycle::shelly::ShellySmokeHub shellySmokeHub(&shellySmokeConfig);
 P4ShellyUdp shellyUdp(shellyHub, shellySmokeHub);
@@ -75,7 +84,23 @@ wattcycle::web::EspWebGateway webGateway(store, authService, meterCommands, hist
 wattcycle::esp_sys::EspHealthSampler health;
 P4AuthTap authTap;
 P4StaRadio radio;
+wattcycle::ac5000::NullEcoflowAc5000Client ac5000Null;
+EcoflowAc5000ModbusClient ac5000Modbus(P4_AC5000_HOST, P4_AC5000_PORT, P4_AC5000_UNIT);
+wattcycle::ac5000::IEcoflowAc5000Client& ac5000Client =
+    (P4_AC5000_HOST[0] != '\0')
+        ? static_cast<wattcycle::ac5000::IEcoflowAc5000Client&>(ac5000Modbus)
+        : static_cast<wattcycle::ac5000::IEcoflowAc5000Client&>(ac5000Null);
+P4Ac5000Poll ac5000Poll(ac5000Client, store);
 bool webNamed = false;
+
+void ac5000ServiceTask(void* /*arg*/) {
+  for (;;) {
+    if (WiFi.status() == WL_CONNECTED) {
+      ac5000Poll.loop(millis());
+    }
+    vTaskDelay(pdMS_TO_TICKS(200));
+  }
+}
 
 void onAuthTap(void* /*user*/) {
   authService.onConfirmPressed();
@@ -260,6 +285,10 @@ void setupPanel() {
   ntpClock.begin("CET-1CEST,M3.5.0,M10.5.0/3");
   authService.begin();
   history.begin();
+  // Solar day baselines live on SD — begin only after history mounts the card.
+  solarDayTracker.begin();
+  radio.setSolarDayTracker(&solarDayTracker);
+  xTaskCreatePinnedToCore(&ac5000ServiceTask, "p4ac5000", 8192, nullptr, 1, nullptr, 1);
   guestAccess.begin();
   shellyHub.begin();
   shellySmokeHub.begin();
@@ -314,7 +343,11 @@ void loopPanel() {
   const uint32_t nowMs = millis();
   const std::time_t epoch = ntpClock.isSynced() ? ntpClock.nowEpoch() : 0;
   shellyUdp.loop(nowMs, epoch);
-  const bool dirty = radio.loop(board);
+  bool dirty = radio.loop(board);
+  if (ac5000Poll.consumeDirty()) {
+    display::fillP4LiveBoard(board, store);
+    dirty = true;
+  }
   ntpClock.loop(board.gateway.wifiUp);
   if (dirty) {
     paintBoard();

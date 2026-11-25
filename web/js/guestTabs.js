@@ -4,7 +4,7 @@
   global.WattcycleGuestTabs = [
     "overview", "dashboard", "solar", "wattcycle", "ecoflow", "history",
     "cells", "temperatures", "warnings", "gateway", "esp", "reports",
-    "home", "smartmeter"
+    "home", "smartmeter", "ac5000"
   ];
 
   function tabBit(name) {

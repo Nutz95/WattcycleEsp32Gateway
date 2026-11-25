@@ -19,6 +19,8 @@ struct SolarBridgeTelemetry {
   float powerW = 0.0f;
   float capacityAh = 0.0f;
   float energyWh = 0.0f;
+  float capacityAhToday = 0.0f;
+  float energyWhToday = 0.0f;
   float temperatureC = 0.0f;
   uint32_t runtimeS = 0;
   uint32_t frameCount = 0;

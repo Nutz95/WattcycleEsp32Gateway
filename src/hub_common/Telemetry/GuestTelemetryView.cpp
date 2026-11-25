@@ -161,6 +161,25 @@ SmartMeterBridgeTelemetry GuestTelemetryView::smartMeter() const {
   return brief;
 }
 
+Ac5000Telemetry GuestTelemetryView::ac5000() const {
+  const bool full = allows(auth::IGuestAccess::kTabAc5000);
+  const bool summary = full || allows(auth::IGuestAccess::kTabHome);
+  if (!summary) {
+    return {};
+  }
+  auto out = inner_.ac5000();
+  clearText(out.lastError);
+  if (full) {
+    return out;
+  }
+  Ac5000Telemetry brief;
+  brief.linkFresh = out.linkFresh;
+  brief.meterValid = out.meterValid;
+  brief.socPercent = out.socPercent;
+  brief.batteryPowerW = out.batteryPowerW;
+  return brief;
+}
+
 GatewayStatus GuestTelemetryView::status() const {
   const bool links = allows(auth::IGuestAccess::kTabOverview) ||
                      allows(auth::IGuestAccess::kTabDashboard) ||
@@ -169,7 +188,8 @@ GatewayStatus GuestTelemetryView::status() const {
                      allows(auth::IGuestAccess::kTabSolar) ||
                      allows(auth::IGuestAccess::kTabEcoFlow) ||
                      allows(auth::IGuestAccess::kTabHome) ||
-                     allows(auth::IGuestAccess::kTabSmartMeter);
+                     allows(auth::IGuestAccess::kTabSmartMeter) ||
+                     allows(auth::IGuestAccess::kTabAc5000);
   if (!links) {
     return {};
   }

@@ -83,9 +83,17 @@ void fillAlerts(P4PageModel& model, const telemetry::ITelemetryStore& store) {
 
 void fillGateway(P4PageModel& model, const telemetry::ITelemetryStore& store) {
   const auto status = store.status();
+  const auto stream = store.ac5000();
   std::snprintf(model.line1, sizeof(model.line1), "Wi-Fi %s", status.wifiConnected ? "up" : "down");
-  std::snprintf(model.line2, sizeof(model.line2), "BMS %s",
-                status.telemetryFresh ? "live" : "no link");
+  std::snprintf(model.line2, sizeof(model.line2), "Stream %s", stream.linkFresh ? "live" : "down");
+  if (stream.linkFresh && stream.meterValid) {
+    std::snprintf(model.line3, sizeof(model.line3), "batt %dW", stream.batteryPowerW);
+  } else if (stream.lastError[0] != '\0') {
+    std::snprintf(model.line3, sizeof(model.line3), "%s", stream.lastError);
+  } else {
+    std::snprintf(model.line3, sizeof(model.line3), "BMS %s",
+                  status.telemetryFresh ? "live" : "no link");
+  }
 }
 
 void fillEsp(P4PageModel& model, const telemetry::ITelemetryStore& store) {
@@ -109,7 +117,7 @@ const char* hubPageTitle(HubPage page) {
     case HubPage::Solar:
       return "Solar";
     case HubPage::EcoFlow:
-      return "EcoFlow";
+      return "EF Delta 3";
     case HubPage::Cells:
       return "Cells";
     case HubPage::Temps:

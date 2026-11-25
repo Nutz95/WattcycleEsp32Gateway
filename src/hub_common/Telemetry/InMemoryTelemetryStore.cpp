@@ -6,10 +6,6 @@
 
 namespace wattcycle::telemetry {
 
-InMemoryTelemetryStore::InMemoryTelemetryStore() = default;
-
-InMemoryTelemetryStore::~InMemoryTelemetryStore() = default;
-
 void InMemoryTelemetryStore::lock() const {
   mutex_.lock();
 }
@@ -51,6 +47,12 @@ void InMemoryTelemetryStore::updateEcoFlow(const EcoFlowBridgeTelemetry& ecoflow
 void InMemoryTelemetryStore::updateSmartMeter(const SmartMeterBridgeTelemetry& smartMeter) {
   lock();
   smartMeter_ = smartMeter;
+  unlock();
+}
+
+void InMemoryTelemetryStore::updateAc5000(const Ac5000Telemetry& ac5000) {
+  lock();
+  ac5000_ = ac5000;
   unlock();
 }
 
@@ -168,6 +170,13 @@ EcoFlowBridgeTelemetry InMemoryTelemetryStore::ecoflow() const {
 SmartMeterBridgeTelemetry InMemoryTelemetryStore::smartMeter() const {
   lock();
   const SmartMeterBridgeTelemetry copy = smartMeter_;
+  unlock();
+  return copy;
+}
+
+Ac5000Telemetry InMemoryTelemetryStore::ac5000() const {
+  lock();
+  const Ac5000Telemetry copy = ac5000_;
   unlock();
   return copy;
 }

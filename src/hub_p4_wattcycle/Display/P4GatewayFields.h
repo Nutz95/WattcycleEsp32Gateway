@@ -13,6 +13,9 @@ struct P4GatewayFields {
   bool solarUp = false;
   bool smartUp = false;
   bool smartSecured = false;
+  bool streamUp = false;
+  bool streamValid = false;
+  int streamBatteryW = 0;
   bool guestOn = false;
   /// Short reason painted on the connectivity page: up, joining, no address, down.
   char wifiNote[16] = {};
@@ -21,6 +24,7 @@ struct P4GatewayFields {
   char ecoMac[kP4MacText] = {};
   char solarMac[kP4MacText] = {};
   char smartMac[kP4MacText] = {};
+  char streamError[24] = {};
 };
 
 }  // namespace wattcycle::display

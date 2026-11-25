@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Bms/Models/BatteryTelemetry.h"
+#include "Telemetry/Ac5000Telemetry.h"
 #include "Telemetry/EcoFlowBridgeTelemetry.h"
 #include "Telemetry/EspHealth.h"
 #include "Telemetry/GatewayStatus.h"
@@ -26,6 +27,8 @@ class ITelemetryReader {
   virtual EcoFlowBridgeTelemetry ecoflow() const = 0;
   /// Latest Smart Meter (EFSM) bridge snapshot.
   virtual SmartMeterBridgeTelemetry smartMeter() const = 0;
+  /// Latest STREAM AC 5000 Modbus snapshot (P4 LAN poll).
+  virtual Ac5000Telemetry ac5000() const = 0;
   /// Hub link flags. Addresses stay empty for a guest.
   virtual GatewayStatus status() const = 0;
   /// Hub ESP health.

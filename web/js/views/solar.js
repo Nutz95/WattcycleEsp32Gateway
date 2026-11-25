@@ -43,6 +43,19 @@
     });
   }
 
+  function fillEnergyMetrics(solar) {
+    document.getElementById("solarPageVoltage").textContent = fmt(solar.voltage, "V", 2);
+    document.getElementById("solarPageCurrent").textContent = fmt(solar.current, "A", 3);
+    document.getElementById("solarPagePowerMetric").textContent = fmt(solar.power, "W", 2);
+    document.getElementById("solarPageEnergyToday").textContent =
+      fmt(solar.energyWhToday, "Wh", 3);
+    document.getElementById("solarPageCapacityToday").textContent =
+      fmt(solar.capacityAhToday, "Ah", 3);
+    document.getElementById("solarPageEnergy").textContent = fmt(solar.energyWh, "Wh", 3);
+    document.getElementById("solarPageCapacity").textContent = fmt(solar.capacityAh, "Ah", 3);
+    document.getElementById("solarPageTemp").textContent = fmt(solar.tempC, "°C", 1);
+  }
+
   function renderSolar(data, solarHistory) {
     bindCommands();
     const solar = data.solar || {};
@@ -69,12 +82,7 @@
         : "--";
       encEl.className = encrypted ? "ok" : (solarLink ? "warn" : "bad");
     }
-    document.getElementById("solarPageVoltage").textContent = fmt(solar.voltage, "V", 2);
-    document.getElementById("solarPageCurrent").textContent = fmt(solar.current, "A", 3);
-    document.getElementById("solarPagePowerMetric").textContent = fmt(solar.power, "W", 2);
-    document.getElementById("solarPageEnergy").textContent = fmt(solar.energyWh, "Wh", 3);
-    document.getElementById("solarPageCapacity").textContent = fmt(solar.capacityAh, "Ah", 3);
-    document.getElementById("solarPageTemp").textContent = fmt(solar.tempC, "°C", 1);
+    fillEnergyMetrics(solar);
 
     global.WattcycleCharts.drawSeries(
       document.getElementById("chartSolarVoltage"),

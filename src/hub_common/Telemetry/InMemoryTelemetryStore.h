@@ -8,15 +8,13 @@ namespace wattcycle::telemetry {
 
 class InMemoryTelemetryStore : public ITelemetryStore {
  public:
-  InMemoryTelemetryStore();
-  ~InMemoryTelemetryStore() override;
-
   void updateBattery(const bms::BatteryTelemetry& telemetry) override;
   void updateProduct(const bms::ProductInfo& product) override;
   void updateWarnings(const bms::WarningFlags& warnings) override;
   void updateSolar(const SolarBridgeTelemetry& solar) override;
   void updateEcoFlow(const EcoFlowBridgeTelemetry& ecoflow) override;
   void updateSmartMeter(const SmartMeterBridgeTelemetry& smartMeter) override;
+  void updateAc5000(const Ac5000Telemetry& ac5000) override;
   void setWifiState(bool connected, const char* ipAddress) override;
   void setNtpSynced(bool synced) override;
   void setLocalClock(const char* dateDdMmYyyy, const char* timeHhMm) override;
@@ -34,6 +32,7 @@ class InMemoryTelemetryStore : public ITelemetryStore {
   SolarBridgeTelemetry solar() const override;
   EcoFlowBridgeTelemetry ecoflow() const override;
   SmartMeterBridgeTelemetry smartMeter() const override;
+  Ac5000Telemetry ac5000() const override;
   GatewayStatus status() const override;
   EspHealth espHealth() const override;
   EspHealth bmsBridgeHealth() const override;
@@ -49,6 +48,7 @@ class InMemoryTelemetryStore : public ITelemetryStore {
   SolarBridgeTelemetry solar_{};
   EcoFlowBridgeTelemetry ecoflow_{};
   SmartMeterBridgeTelemetry smartMeter_{};
+  Ac5000Telemetry ac5000_{};
   GatewayStatus status_{};
   EspHealth espHealth_{};
   EspHealth bmsBridgeHealth_{};

@@ -22,6 +22,8 @@ class GuestTelemetryView : public ITelemetryReader {
   EcoFlowBridgeTelemetry ecoflow() const override;
   /// Smart Meter: brief for Home, full for Smart Meter tab; empty otherwise.
   SmartMeterBridgeTelemetry smartMeter() const override;
+  /// EF Stream: full for AC5000 tab, brief battery watts for Home; empty otherwise.
+  Ac5000Telemetry ac5000() const override;
   /// Link flags without STA IP / MACs / web port for guests.
   GatewayStatus status() const override;
   /// Hub ESP health when the esp tab is allowed.

@@ -16,6 +16,7 @@
 #include <esp_wifi.h>
 
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 
 namespace wattcycle::panel {
@@ -174,11 +175,45 @@ bool P4StaRadio::startEspNow() {
   return true;
 }
 
+void P4StaRadio::setSolarDayTracker(solar::SolarDayTracker* tracker) {
+  solarDayTracker_ = tracker;
+}
+
+bool P4StaRadio::enrichSolarDay() {
+  if (solarDayTracker_ == nullptr || store_ == nullptr) {
+    return false;
+  }
+  if (!(*store_).status().ntpSynced) {
+    return false;
+  }
+  auto solar = (*store_).solar();
+  if (!solar.meterValid) {
+    return false;
+  }
+  const auto sample =
+      solarDayTracker_->onSample(std::time(nullptr), solar.energyWh, solar.capacityAh);
+  if (solar.energyWhToday == sample.energyWhToday &&
+      solar.capacityAhToday == sample.capacityAhToday) {
+    return false;
+  }
+  solar.energyWhToday = sample.energyWhToday;
+  solar.capacityAhToday = sample.capacityAhToday;
+  (*store_).updateSolar(solar);
+  return true;
+}
+
 bool P4StaRadio::applyPending() {
   bool dirty = false;
   if (pendingSolar_) {
     pendingSolar_ = false;
+    // Preserve soft-day totals across the raw packet write so a concurrent
+    // telemetry encode never observes a transient today=0 window.
+    const auto previous = (*store_).solar();
     espnow_rx::applySolarPacket((*store_), encrypt_, solarPacket_);
+    auto solar = (*store_).solar();
+    solar.energyWhToday = previous.energyWhToday;
+    solar.capacityAhToday = previous.capacityAhToday;
+    (*store_).updateSolar(solar);
     dirty = true;
   }
   if (pendingEco_) {
@@ -199,6 +234,9 @@ bool P4StaRadio::applyPending() {
   if (pendingProduct_) {
     pendingProduct_ = false;
     espnow_rx::applyBmsProductPacket((*store_), productPacket_);
+    dirty = true;
+  }
+  if (enrichSolarDay()) {
     dirty = true;
   }
   return dirty;
