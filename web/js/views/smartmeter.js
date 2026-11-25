@@ -13,40 +13,43 @@
     el.className = ok ? "ok" : "bad";
   }
 
-  function renderSmartMeter(data, smartHistory) {
-    const sm = data.smartMeter || {};
-    const link = !!sm.linkFresh || !!(data.gateway && data.gateway.smartMeterLink);
+  function smartMeterSummary(espNowUp, sm) {
+    if (!espNowUp) {
+      return "No ESP-NOW link from Smart Meter bridge";
+    }
+    if (!sm.bleConnected) {
+      return "Bridge up — Smart Meter BLE down";
+    }
+    if (!sm.powerValid) {
+      return "Bridge up — waiting for grid frames";
+    }
+    return "Live Dual CT via ESP-NOW";
+  }
 
+  function fillSmartMeterStatus(sm, espNowUp, meterLive) {
     const gridEl = document.getElementById("smartMeterPageGrid");
     if (gridEl) {
       gridEl.textContent = sm.powerValid ? fmt(sm.gridPowerW, "W", 0) : "-- W";
     }
-
     const summary = document.getElementById("smartMeterPageSummary");
     if (summary) {
-      if (!link) {
-        summary.textContent = "No ESP-NOW link from Smart Meter bridge";
-      } else if (!sm.powerValid) {
-        summary.textContent = "Bridge up — waiting for grid frames";
-      } else {
-        summary.textContent = "Live Dual CT via ESP-NOW";
-      }
+      summary.textContent = smartMeterSummary(espNowUp, sm);
     }
-
-    setLink("smartMeterPageLink", link, link ? "fresh" : "stale");
+    setLink("smartMeterPageLink", meterLive, meterLive ? "fresh" : espNowUp ? "no BLE" : "stale");
     setLink(
       "smartMeterPageBle",
-      link && !!sm.bleConnected,
-      link ? (sm.bleConnected ? "up" : "down") : "no link"
+      meterLive,
+      espNowUp ? (sm.bleConnected ? "up" : "down") : "no link"
     );
-
     const encEl = document.getElementById("smartMeterPageEnc");
     if (encEl) {
       const encrypted = !!sm.espNowEncrypted;
-      encEl.textContent = link || encrypted ? (encrypted ? "secured" : "plaintext") : "--";
-      encEl.className = encrypted ? "ok" : (link ? "warn" : "bad");
+      encEl.textContent = espNowUp || encrypted ? (encrypted ? "secured" : "plaintext") : "--";
+      encEl.className = encrypted ? "ok" : (espNowUp ? "warn" : "bad");
     }
+  }
 
+  function fillSmartMeterMetrics(sm) {
     const energyEl = document.getElementById("smartMeterPageEnergy");
     if (energyEl) {
       energyEl.textContent = sm.energyValid ? fmt(sm.gridEnergyWh, "Wh", 0) : "-- Wh";
@@ -63,16 +66,30 @@
     if (errEl) {
       errEl.textContent = sm.error || "none";
     }
+  }
 
-    const samples = Array.isArray(smartHistory)
-      ? smartHistory
-      : global.WattcycleGuest && global.WattcycleGuest.allows && !global.WattcycleGuest.allows("smartmeter")
-        ? []
-        : global.WattcycleSmartMeterHistory
-          ? global.WattcycleSmartMeterHistory.all()
-          : [];
+  function smartMeterSamples(smartHistory) {
+    if (Array.isArray(smartHistory)) {
+      return smartHistory;
+    }
+    if (
+      global.WattcycleGuest &&
+      global.WattcycleGuest.allows &&
+      !global.WattcycleGuest.allows("smartmeter")
+    ) {
+      return [];
+    }
+    return global.WattcycleSmartMeterHistory ? global.WattcycleSmartMeterHistory.all() : [];
+  }
+
+  function renderSmartMeter(data, smartHistory) {
+    const sm = data.smartMeter || {};
+    const espNowUp = !!sm.linkFresh || !!(data.gateway && data.gateway.smartMeterLink);
+    const meterLive = espNowUp && !!sm.bleConnected;
+    fillSmartMeterStatus(sm, espNowUp, meterLive);
+    fillSmartMeterMetrics(sm);
     if (global.WattcycleHistoryCharts && global.WattcycleHistoryCharts.paintSmartMeter) {
-      global.WattcycleHistoryCharts.paintSmartMeter(samples);
+      global.WattcycleHistoryCharts.paintSmartMeter(smartMeterSamples(smartHistory));
     }
   }
 

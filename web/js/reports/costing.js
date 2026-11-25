@@ -124,15 +124,20 @@
   function findNamedRates(config) {
     let hp = NaN;
     let hc = NaN;
+    let cheapest = NaN;
     const windows = (config && config.windows) || [];
     windows.forEach(function (win) {
       (win.bands || []).forEach(function (band) {
         const name = String(band.name || "").toUpperCase();
-        if (name === "HP" && !Number.isFinite(hp)) hp = Number(band.euroPerKwh);
-        if (name === "HC" && !Number.isFinite(hc)) hc = Number(band.euroPerKwh);
+        const rate = Number(band.euroPerKwh);
+        if (name === "HP" && !Number.isFinite(hp)) hp = rate;
+        if (name === "HC" && !Number.isFinite(hc)) hc = rate;
+        if (Number.isFinite(rate) && (!Number.isFinite(cheapest) || rate < cheapest)) {
+          cheapest = rate;
+        }
       });
     });
-    return { hp: hp, hc: hc };
+    return { hp: hp, hc: hc, cheapest: cheapest };
   }
 
   /// Scale sample Wh-per-band so totals match meterWh (Shelly counter), then price.
@@ -199,6 +204,27 @@
     return buckets;
   }
 
+  function plugFeedOf(plugId) {
+    if (global.WattcyclePlugFeeds && global.WattcyclePlugFeeds.feedOf) {
+      return global.WattcyclePlugFeeds.feedOf(plugId);
+    }
+    const map = global.WattcyclePlugFeedById || {};
+    return map[plugId] === "streamAc" ? "streamAc" : "unknown";
+  }
+
+  /// Stream-AC plugs run from UPS energy charged mostly in HC — bill as HC.
+  function allocateStreamSelfUse(config, meterWh) {
+    const rates = findNamedRates(config);
+    const rate = Number.isFinite(rates.hc)
+      ? rates.hc
+      : Number.isFinite(rates.cheapest)
+        ? rates.cheapest
+        : 0;
+    return {
+      HC: { wh: meterWh > 0 ? meterWh : 0, rate: rate },
+    };
+  }
+
   function costPlugDay(config, plugDay) {
     const buckets = emptyBuckets();
     if (!plugDay || !plugDay.plugs) return buckets;
@@ -208,7 +234,10 @@
         typeof plug.wh === "number"
           ? plug.wh
           : global.WattcycleReportsPlugEnergy.plugDayWh(plug);
-      const allocated = allocateMeterWh(config, plug.points || [], "p", meterWh);
+      const allocated =
+        plugFeedOf(plug.id) === "streamAc"
+          ? allocateStreamSelfUse(config, meterWh)
+          : allocateMeterWh(config, plug.points || [], "p", meterWh);
       applyAllocation(buckets, key, allocated);
     });
     return buckets;

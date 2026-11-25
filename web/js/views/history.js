@@ -120,10 +120,14 @@
       });
       if (current && catalog.days.indexOf(current) >= 0) select.value = current;
 
-      const today = utcDayString(Date.now());
-      if (!todayMerged && body.sd && catalog.days.indexOf(today) >= 0) {
-        todayMerged = true;
-        await loadDayIntoCharts(today, { mergeIntoLive: true, selectDay: false });
+      if (!todayMerged && body.sd) {
+        const merged = await loadDayIntoCharts(utcDayString(Date.now()), {
+          mergeIntoLive: true,
+          selectDay: false,
+        });
+        if (merged) {
+          todayMerged = true;
+        }
       }
     } catch (err) {
       if (generation === catalogGeneration) statusEl.textContent = "SD history unreachable.";
@@ -180,68 +184,170 @@
     }
   }
 
+  function guestMaySmartMeter() {
+    return (
+      !global.WattcycleGuest ||
+      !global.WattcycleGuest.allows ||
+      global.WattcycleGuest.allows("smartmeter")
+    );
+  }
+
+  async function applyMergedDay(parsed, date, dayLabel, statusEl) {
+    global.WattcycleHistory.mergeSamples(parsed.pack);
+    global.WattcycleSolarHistory.mergeSamples(parsed.solar);
+    global.WattcycleEcoflowHistory.mergeSamples(parsed.eco);
+    if (global.WattcycleSmartMeterHistory && parsed.smart && guestMaySmartMeter()) {
+      global.WattcycleSmartMeterHistory.mergeSamples(parsed.smart);
+    }
+    activeDay = "";
+    dayOverlayPack = null;
+    dayOverlaySolar = null;
+    dayOverlayEco = null;
+    dayOverlaySmart = null;
+    if (global.WattcycleHistoryPlugs) {
+      await global.WattcycleHistoryPlugs.loadDay(date);
+    }
+    if (statusEl) {
+      statusEl.textContent =
+        "Merged " + dayLabel + " from SD (" + parsed.pack.length + " pack / " +
+        parsed.solar.length + " solar pts) into live charts";
+    }
+  }
+
+  async function applyOverlayDay(parsed, date, dayLabel, statusEl, selectDay) {
+    activeDay = date;
+    dayOverlayPack = parsed.pack;
+    dayOverlaySolar = parsed.solar;
+    dayOverlayEco = parsed.eco;
+    dayOverlaySmart = guestMaySmartMeter() ? parsed.smart || [] : [];
+    if (global.WattcycleHistoryPlugs) {
+      await global.WattcycleHistoryPlugs.loadDay(date);
+    }
+    if (selectDay !== false) {
+      const select = document.getElementById("historyDaySelect");
+      if (select) select.value = date;
+    }
+    if (statusEl) {
+      statusEl.textContent =
+        "Showing SD day " + dayLabel + " (" + parsed.pack.length + " pack / " +
+        parsed.solar.length + " solar pts)";
+    }
+  }
+
   async function loadDayIntoCharts(date, options) {
     const opts = options || {};
-    if (!date || loadingDay) return;
+    if (!date || loadingDay) {
+      return false;
+    }
     loadingDay = true;
+    let ok = false;
     try {
       const csv = await downloadDayCsv(date);
-      if (!csv) return;
+      if (!csv) {
+        return false;
+      }
       const parsed = parseCsvDay(csv);
       const statusEl = document.getElementById("historySdStatus");
       const dayLabel = global.WattcycleDateFormat.ymdToDmy(date);
       if (opts.mergeIntoLive) {
-        global.WattcycleHistory.mergeSamples(parsed.pack);
-        global.WattcycleSolarHistory.mergeSamples(parsed.solar);
-        global.WattcycleEcoflowHistory.mergeSamples(parsed.eco);
-        if (
-          global.WattcycleSmartMeterHistory &&
-          parsed.smart &&
-          (!global.WattcycleGuest ||
-            !global.WattcycleGuest.allows ||
-            global.WattcycleGuest.allows("smartmeter"))
-        ) {
-          global.WattcycleSmartMeterHistory.mergeSamples(parsed.smart);
+        await applyMergedDay(parsed, date, dayLabel, statusEl);
+      } else {
+        await applyOverlayDay(parsed, date, dayLabel, statusEl, opts.selectDay);
+      }
+      ok = true;
+    } finally {
+      loadingDay = false;
+    }
+    return ok;
+  }
+
+  function clearLiveMergeFlag() {
+    todayMerged = false;
+  }
+
+  async function rematchTodayIntoLive() {
+    clearLiveMergeFlag();
+    const merged = await loadDayIntoCharts(utcDayString(Date.now()), {
+      mergeIntoLive: true,
+      selectDay: false,
+    });
+    if (merged) {
+      todayMerged = true;
+    }
+    return merged;
+  }
+
+  function bindClearButtons() {
+    const clearPack = document.getElementById("clearPackHistoryBtn");
+    if (clearPack) {
+      clearPack.addEventListener("click", function () {
+        global.WattcycleHistory.clear();
+        dayOverlayPack = null;
+        activeDay = "";
+        clearLiveMergeFlag();
+      });
+    }
+    const clearSolar = document.getElementById("clearSolarHistoryBtn");
+    if (clearSolar) {
+      clearSolar.addEventListener("click", function () {
+        global.WattcycleSolarHistory.clear();
+        dayOverlaySolar = null;
+        activeDay = "";
+        clearLiveMergeFlag();
+      });
+    }
+    const clearEcoflow = document.getElementById("clearEcoflowHistoryBtn");
+    if (clearEcoflow) {
+      clearEcoflow.addEventListener("click", function () {
+        global.WattcycleEcoflowHistory.clear();
+        clearLiveMergeFlag();
+      });
+    }
+    const clearSmart = document.getElementById("clearSmartMeterHistoryBtn");
+    if (clearSmart) {
+      clearSmart.addEventListener("click", function () {
+        if (global.WattcycleSmartMeterHistory) {
+          global.WattcycleSmartMeterHistory.clear();
         }
+        dayOverlaySmart = null;
+        activeDay = "";
+        clearLiveMergeFlag();
+      });
+    }
+  }
+
+  function bindDayCatalogControls() {
+    const yearEl = document.getElementById("historyYearSelect");
+    const monthEl = document.getElementById("historyMonthSelect");
+    if (yearEl) {
+      yearEl.addEventListener("change", function () {
+        monthFollowsYear = true;
+        refreshSdDays();
+      });
+    }
+    if (monthEl) {
+      monthEl.addEventListener("change", function () {
+        refreshSdDays();
+      });
+    }
+    const select = document.getElementById("historyDaySelect");
+    if (!select) {
+      return;
+    }
+    select.addEventListener("change", function () {
+      if (!select.value) {
         activeDay = "";
         dayOverlayPack = null;
         dayOverlaySolar = null;
         dayOverlayEco = null;
         dayOverlaySmart = null;
-        if (global.WattcycleHistoryPlugs) {
-          await global.WattcycleHistoryPlugs.loadDay(date);
-        }
-        if (statusEl) {
-          statusEl.textContent =
-            "Merged " + dayLabel + " from SD (" + parsed.pack.length + " pack / " +
-            parsed.solar.length + " solar pts) into live charts";
-        }
-      } else {
-        activeDay = date;
-        dayOverlayPack = parsed.pack;
-        dayOverlaySolar = parsed.solar;
-        dayOverlayEco = parsed.eco;
-        const maySm =
-          !global.WattcycleGuest ||
-          !global.WattcycleGuest.allows ||
-          global.WattcycleGuest.allows("smartmeter");
-        dayOverlaySmart = maySm ? parsed.smart || [] : [];
-        if (global.WattcycleHistoryPlugs) {
-          await global.WattcycleHistoryPlugs.loadDay(date);
-        }
-        if (opts.selectDay !== false) {
-          const select = document.getElementById("historyDaySelect");
-          if (select) select.value = date;
-        }
-        if (statusEl) {
-          statusEl.textContent =
-            "Showing SD day " + dayLabel + " (" + parsed.pack.length + " pack / " +
-            parsed.solar.length + " solar pts)";
-        }
+        const statusEl = document.getElementById("historySdStatus");
+        if (statusEl) statusEl.textContent = "Live charts (localStorage + today SD merge)";
+        rematchTodayIntoLive();
+        return;
       }
-    } finally {
-      loadingDay = false;
-    }
+      loadDayIntoCharts(select.value, { mergeIntoLive: false, selectDay: true });
+    });
   }
 
   function bind() {
@@ -259,70 +365,8 @@
     if (global.WattcycleHistoryPlugs) {
       global.WattcycleHistoryPlugs.bindFilter();
     }
-    const clearPack = document.getElementById("clearPackHistoryBtn");
-    if (clearPack) {
-      clearPack.addEventListener("click", function () {
-        global.WattcycleHistory.clear();
-        dayOverlayPack = null;
-        activeDay = "";
-      });
-    }
-    const clearSolar = document.getElementById("clearSolarHistoryBtn");
-    if (clearSolar) {
-      clearSolar.addEventListener("click", function () {
-        global.WattcycleSolarHistory.clear();
-        dayOverlaySolar = null;
-        activeDay = "";
-      });
-    }
-    const clearEcoflow = document.getElementById("clearEcoflowHistoryBtn");
-    if (clearEcoflow) {
-      clearEcoflow.addEventListener("click", function () {
-        global.WattcycleEcoflowHistory.clear();
-      });
-    }
-    const clearSmart = document.getElementById("clearSmartMeterHistoryBtn");
-    if (clearSmart) {
-      clearSmart.addEventListener("click", function () {
-        if (global.WattcycleSmartMeterHistory) {
-          global.WattcycleSmartMeterHistory.clear();
-        }
-        dayOverlaySmart = null;
-        activeDay = "";
-      });
-    }
-    const yearEl = document.getElementById("historyYearSelect");
-    const monthEl = document.getElementById("historyMonthSelect");
-    if (yearEl) {
-      yearEl.addEventListener("change", function () {
-        monthFollowsYear = true;
-        refreshSdDays();
-      });
-    }
-    if (monthEl) {
-      monthEl.addEventListener("change", function () {
-        refreshSdDays();
-      });
-    }
-    const select = document.getElementById("historyDaySelect");
-    if (select) {
-      select.addEventListener("change", function () {
-        if (!select.value) {
-          activeDay = "";
-          dayOverlayPack = null;
-          dayOverlaySolar = null;
-          dayOverlayEco = null;
-          dayOverlaySmart = null;
-          if (global.WattcycleHistoryPlugs) {
-            global.WattcycleHistoryPlugs.loadDay(utcDayString(Date.now()));
-          }
-          const statusEl = document.getElementById("historySdStatus");
-          if (statusEl) statusEl.textContent = "Live charts (localStorage + today SD merge)";
-          return;
-        }
-        loadDayIntoCharts(select.value, { mergeIntoLive: false, selectDay: true });
-      });
-    }
+    bindClearButtons();
+    bindDayCatalogControls();
     refreshSdDays();
   }
 

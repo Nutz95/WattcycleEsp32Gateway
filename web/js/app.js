@@ -79,88 +79,12 @@
       }
       const buffer = await response.arrayBuffer();
       const data = window.WattcycleBinary.decodeTelemetry(buffer);
-      const packHistory = data.valid
-        ? window.WattcycleHistory.pushSample({
-            t: Date.now(),
-            v: data.voltage,
-            i: data.current,
-            p: data.power,
-            ah: data.remainingAh,
-            mos: data.mosTemp,
-            pcb: data.pcbTemp
-          })
-        : window.WattcycleHistory.all();
-
-      const solar = data.solar || {};
-      const solarHistory =
-        data.gateway && data.gateway.solarLink && solar.valid
-          ? window.WattcycleSolarHistory.pushSample({
-              t: Date.now(),
-              v: solar.voltage,
-              i: solar.current,
-              p: solar.power,
-              wh: solar.energyWh,
-              ah: solar.capacityAh
-            })
-          : window.WattcycleSolarHistory.all();
-
-      const eco = data.ecoflow || {};
-      const ecoflowHistory =
-        eco.linkFresh && eco.bleConnected && eco.valid
-          ? window.WattcycleEcoflowHistory.pushSample({
-              t: Date.now(),
-              soc: eco.soc,
-              acOut: eco.acOutputW,
-              acIn: eco.acInputW,
-              dcOut: eco.dcOutputW,
-              usbOut: eco.usbOutputW
-            })
-          : window.WattcycleEcoflowHistory.all();
-
-      const sm = data.smartMeter || {};
-      const mayUseSmHistory =
-        window.WattcycleGuest && window.WattcycleGuest.allows
-          ? window.WattcycleGuest.allows("smartmeter")
-          : true;
-      const smartHistory = !mayUseSmHistory
-        ? []
-        : sm.linkFresh &&
-            sm.bleConnected &&
-            sm.powerValid &&
-            window.WattcycleSmartMeterHistory
-          ? window.WattcycleSmartMeterHistory.pushSample({
-              t: Date.now(),
-              p: sm.gridPowerW,
-              wh: sm.energyValid ? sm.gridEnergyWh : undefined
-            })
-          : window.WattcycleSmartMeterHistory
-            ? window.WattcycleSmartMeterHistory.all()
-            : [];
-
-      window.WattcycleViews.overview(data);
-      if (window.WattcycleViews.home) {
-        window.WattcycleViews.home(data);
-      }
-      if (window.WattcycleSmoke) {
-        window.WattcycleSmoke.refreshOverview();
-        if (window.WattcycleTempoOverview) {
-          window.WattcycleTempoOverview.refreshOverview();
-        }
-      }
-      window.WattcycleViews.dashboard(data);
-      window.WattcycleViews.solar(data, solarHistory);
-      window.WattcycleViews.wattcycle(data, packHistory);
-      window.WattcycleViews.ecoflow(data);
-      if (window.WattcycleViews.smartmeter) {
-        window.WattcycleViews.smartmeter(data, smartHistory);
-      }
-      window.WattcycleViews.history(data, packHistory, solarHistory, ecoflowHistory, smartHistory);
-      window.WattcycleViews.cells(data);
-      window.WattcycleViews.temperatures(data);
-      window.WattcycleViews.warnings(data);
-      window.WattcycleViews.gateway(data);
-      window.WattcycleViews.esp(data);
-      window.WattcycleViews.account();
+      const push = window.WattcycleTelemetryHistoryPush;
+      const packHistory = push.pushPack(data);
+      const solarHistory = push.pushSolar(data);
+      const ecoflowHistory = push.pushEcoflow(data);
+      const smartHistory = push.pushSmartMeter(data);
+      push.paintViews(data, packHistory, solarHistory, ecoflowHistory, smartHistory);
     } catch (error) {
       const summary = document.getElementById("summary");
       if (summary) {

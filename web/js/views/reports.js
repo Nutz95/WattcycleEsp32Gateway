@@ -145,22 +145,43 @@
     if (status && message) status.textContent = message;
   }
 
-  async function loadTariffsIntoUi() {
-    tariffConfig = await global.WattcycleTariffStore.load();
-    if (global.WattcycleTariffHubSync) {
-      try {
-        const synced = await global.WattcycleTariffHubSync.pullFromHub(tariffConfig);
-        tariffConfig = await global.WattcycleTariffStore.saveValidated(synced);
-      } catch (err) {
-        // Hub offline / unsigned — keep IndexedDB draft.
-      }
-    }
+  function mountTariffEditor() {
     const editorRoot = document.getElementById("reportsTariffEditor");
     if (editorRoot && global.WattcycleTariffEditor) {
       global.WattcycleTariffEditor.mount(editorRoot, tariffConfig, function (draft) {
         tariffConfig = draft;
       });
     }
+  }
+
+  async function loadLocalTariffs() {
+    tariffConfig = await global.WattcycleTariffStore.load();
+    mountTariffEditor();
+  }
+
+  async function syncHubTariffsBackground() {
+    if (!global.WattcycleTariffHubSync || !tariffConfig) {
+      return;
+    }
+    try {
+      const synced = await global.WattcycleTariffHubSync.pullFromHub(tariffConfig);
+      tariffConfig = await global.WattcycleTariffStore.saveValidated(synced);
+      mountTariffEditor();
+      if (lastFlow) {
+        renderFlow(lastFlow.roll, lastFlow.cost, lastEcoCost);
+      }
+      if (lastPlugs) {
+        renderPlugs(lastPlugs.roll, lastPlugs.cost);
+      }
+      global.WattcycleReportsComparePanel.render(tariffConfig);
+    } catch (err) {
+      // Hub offline / unsigned — keep IndexedDB draft.
+    }
+  }
+
+  async function loadTariffsIntoUi() {
+    await loadLocalTariffs();
+    await syncHubTariffsBackground();
   }
 
   async function fetchPackDay(date) {
@@ -224,6 +245,9 @@
     }
     if (!tariffConfig) {
       await loadTariffsIntoUi();
+    }
+    if (global.WattcyclePlugFeeds) {
+      await global.WattcyclePlugFeeds.refresh(true);
     }
     const bounds = global.WattcycleReportsPeriod.periodBounds(anchorEl.value, periodEl.value);
     const fromLabel = global.WattcycleDateFormat.ymdToDmy(bounds.from);
@@ -289,9 +313,21 @@
         global.WattcycleReportsComparePanel.render(tariffConfig);
       }
     );
-    loadTariffsIntoUi().then(function () {
-      refresh();
-    });
+    loadLocalTariffs()
+      .then(function () {
+        return refresh();
+      })
+      .then(function () {
+        return syncHubTariffsBackground();
+      })
+      .catch(function (err) {
+        setLoading(
+          false,
+          0,
+          1,
+          "Prepare failed: " + (err && err.message ? err.message : "error")
+        );
+      });
   }
 
   global.WattcycleReports = {

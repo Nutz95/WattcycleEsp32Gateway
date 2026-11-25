@@ -120,62 +120,32 @@
     return acIn + solarIn + packIn - outs - packOut;
   }
 
-  function renderOverview(data) {
-    const eco = data.ecoflow || {};
-    const solar = data.solar || {};
-    const gw = data.gateway || {};
-    const bmsLink = !!gw.telemetryFresh;
-    const solarLink = !!gw.solarLink;
-    const ecoLink = !!eco.linkFresh || !!gw.ecoflowLink;
-
-    const summary = document.getElementById("flowSummary");
-    if (summary) {
-      const parts = [];
-      if (bmsLink && data.valid) parts.push("Wattcycle live");
-      if (ecoLink && eco.valid) parts.push("EcoFlow live");
-      if (solarLink && solar.valid) parts.push("Solar live");
-      summary.textContent = parts.length
-        ? parts.join(" · ")
-        : "Waiting for ESP-NOW / BLE telemetry…";
-    }
-
-    // Bureau overview: grid edge is EcoFlow Delta 3 AC in only (office station).
-    const acIn = eco.valid ? eco.acInputW : null;
-    setText("lblGridAcIn", fmtW(acIn));
-    setEdge("edgeGridEco", eco.valid && acIn > FLOW_EPS_W, false);
-
-    setEcoHeadline(eco);
-    const ecoBleUp = ecoLink && !!eco.bleConnected;
-    setEcoBatteryLine(eco, ecoLink);
-    setLinkNode("nodeEco", ecoBleUp);
-
+  function paintEcoPorts(eco) {
     setText("lblEcoAcOut", fmtW(eco.acOutputW));
     setPortNode("nodeAcOut", "lblAcPort", !!eco.acOutputOn);
     setEdge("edgeEcoAcOut", eco.valid && !!eco.acOutputOn, false);
-
     setText("lblEcoDcOut", fmtW(eco.dcOutputW));
     setPortNode("nodeDcOut", "lblDcPort", !!eco.dcOutputOn);
     setEdge("edgeEcoDcOut", eco.valid && !!eco.dcOutputOn, false);
-
     setText("lblEcoUsbOut", fmtW(eco.usbOutputW));
     setPortNode("nodeUsbOut", "lblUsbPort", !!eco.usbOutputOn);
     setEdge("edgeEcoUsbOut", eco.valid && !!eco.usbOutputOn, false);
+  }
 
-    // Pack sign convention: + = charging (EcoFlow → Wattcycle), − = discharging (→ EcoFlow).
-    const packP = data.valid ? data.power : null;
+  function paintPackLink(data, gw, bmsLink, packP) {
     setText("lblPackSoc", data.valid ? data.soc + "%" : "--%");
-    const packBleUp = bmsLink && !!gw.ble;
     setText("lblPackState", bmsLink ? (gw.ble ? "BLE up" : "BLE down") : "no link");
-    setLinkNode("nodePack", packBleUp);
+    setLinkNode("nodePack", bmsLink && !!gw.ble);
     if (packP != null && Math.abs(packP) > FLOW_EPS_W) {
-      const packToEco = packP < 0;
       setText("lblPackLink", fmtW(Math.abs(packP)));
-      setEdge("edgeEcoPack", true, packToEco);
-    } else {
-      setText("lblPackLink", "-- W");
-      setEdge("edgeEcoPack", false, false);
+      setEdge("edgeEcoPack", true, packP < 0);
+      return;
     }
+    setText("lblPackLink", "-- W");
+    setEdge("edgeEcoPack", false, false);
+  }
 
+  function paintEcoBalance(eco, packP) {
     const balance = ecoBalanceW(eco, packP);
     const balEl = document.getElementById("lblEcoBalance");
     if (balEl) {
@@ -197,7 +167,9 @@
       const self = stationSelfW(balance, batteryW);
       selfEl.textContent = self == null ? "" : "~" + Math.round(self) + " W self";
     }
+  }
 
+  function paintSolarEdges(solar, gw, solarLink, packP) {
     const solarP = solar.valid ? solar.power : null;
     setText("lblSolarP", fmtW(solarP));
     const sppOk = !!(gw.spp || solar.sppConnected);
@@ -214,6 +186,39 @@
     setEdge("edgeGenasunEco", solarToEco, false);
     setText("lblSolarToPack", solarToPack ? fmtW(solarP) : (solarToEco ? "" : "idle"));
     setText("lblSolarToEco", solarToEco ? fmtW(solarP) : "");
+  }
+
+  function renderOverview(data) {
+    const eco = data.ecoflow || {};
+    const solar = data.solar || {};
+    const gw = data.gateway || {};
+    const bmsLink = !!gw.telemetryFresh;
+    const solarLink = !!gw.solarLink;
+    const ecoLink = !!eco.linkFresh || !!gw.ecoflowLink;
+
+    const summary = document.getElementById("flowSummary");
+    if (summary) {
+      const parts = [];
+      if (bmsLink && data.valid) parts.push("Wattcycle live");
+      if (ecoLink && eco.valid) parts.push("EF Delta 3 live");
+      if (solarLink && solar.valid) parts.push("Solar live");
+      summary.textContent = parts.length
+        ? parts.join(" · ")
+        : "Waiting for ESP-NOW / BLE telemetry…";
+    }
+
+    const acIn = eco.valid ? eco.acInputW : null;
+    setText("lblGridAcIn", fmtW(acIn));
+    setEdge("edgeGridEco", eco.valid && acIn > FLOW_EPS_W, false);
+    setEcoHeadline(eco);
+    setEcoBatteryLine(eco, ecoLink);
+    setLinkNode("nodeEco", ecoLink && !!eco.bleConnected);
+    paintEcoPorts(eco);
+
+    const packP = data.valid ? data.power : null;
+    paintPackLink(data, gw, bmsLink, packP);
+    paintEcoBalance(eco, packP);
+    paintSolarEdges(solar, gw, solarLink, packP);
   }
 
   global.WattcycleViews = global.WattcycleViews || {};

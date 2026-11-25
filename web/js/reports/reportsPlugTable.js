@@ -12,6 +12,10 @@
     return total;
   }
 
+  function bandWh(equip, bandName) {
+    return global.WattcycleReportsPlugCharts.bandWh(equip, bandName);
+  }
+
   function fill(tbody, roll, cost, currency, fmtWh, fmtCost) {
     if (!tbody) return;
     tbody.innerHTML = "";
@@ -19,16 +23,21 @@
       const equip = cost.byEquipment["plug:" + plug.id] || { wh: 0, cost: 0, byBand: {} };
       const wh = Number.isFinite(equip.wh) && equip.wh > 0 ? equip.wh : plug.wh;
       const avg = wh > 0 ? equip.cost / (wh / 1000) : NaN;
+      const stream =
+        global.WattcyclePlugFeeds && global.WattcyclePlugFeeds.feedOf
+          ? global.WattcyclePlugFeeds.feedOf(plug.id) === "streamAc"
+          : false;
+      const label = (plug.name || plug.id) + (stream ? " · Stream AC" : "");
       const tr = document.createElement("tr");
       tr.innerHTML =
         "<td>" +
-        (plug.name || plug.id) +
+        label +
         "</td><td>" +
         fmtWh(wh) +
         "</td><td>" +
-        fmtWh(global.WattcycleReportsPlugCharts.bandWh(equip, "HP")) +
+        fmtWh(bandWh(equip, "HP")) +
         "</td><td>" +
-        fmtWh(global.WattcycleReportsPlugCharts.bandWh(equip, "HC")) +
+        fmtWh(bandWh(equip, "HC")) +
         "</td><td>" +
         fmtCost(bandCost(equip, "HP"), currency) +
         "</td><td>" +
