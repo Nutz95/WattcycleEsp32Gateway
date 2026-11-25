@@ -10,6 +10,15 @@
 namespace wattcycle::display {
 namespace {
 
+constexpr int kDetailRowTop = 12;
+constexpr int kDetailRowStride = 76;
+constexpr int kGatewayRowCount = 10;
+
+void makeScrollable(lv_obj_t* root) {
+  lv_obj_add_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(root, LV_DIR_VER);
+}
+
 void onResetTap(lv_event_t* event) {
   auto* pages = static_cast<P4DetailPages*>(lv_event_get_user_data(event));
   const auto command = static_cast<uint8_t>(
@@ -70,8 +79,7 @@ void mountAccountPage(P4TextPage& page, lv_obj_t* parent, P4DetailPages* pages) 
 
 void mountGuestButton(lv_obj_t* parent, P4DetailPages* pages) {
   lv_obj_t* button = lv_btn_create(parent);
-  // After the 10 gateway rows (12 + 10 * 76) so Stream rows stay tappable.
-  lv_obj_set_pos(button, 16, 772);
+  lv_obj_set_pos(button, 16, kDetailRowTop + (kGatewayRowCount * kDetailRowStride));
   lv_obj_set_size(button, 448, 52);
   lv_obj_set_style_bg_color(button, lv_color_hex(kCard), 0);
   lv_obj_add_event_cb(button, onGuestTap, LV_EVENT_CLICKED, pages);
@@ -85,7 +93,8 @@ void mountGuestButton(lv_obj_t* parent, P4DetailPages* pages) {
 void mountRows(P4TextPage& page, lv_obj_t* parent, const char* const* names, int count) {
   page.root = makeDetailRoot(parent);
   for (int index = 0; index < count && index < kDetailRows; ++index) {
-    page.values[index] = makeLabeledRow(page.root, 12 + (index * 76), names[index]);
+    page.values[index] =
+        makeLabeledRow(page.root, kDetailRowTop + (index * kDetailRowStride), names[index]);
   }
 }
 
@@ -119,26 +128,24 @@ void P4DetailPages::mount(lv_obj_t* parent) {
   mountRows(widgets_.solar, parent, solarNames, 8);
   mountCommandButton(widgets_.solar.root, 16, 620, "Reset Wh", 0x01, this);
   mountCommandButton(widgets_.solar.root, 242, 620, "Reset Ah", 0x02, this);
-  lv_obj_add_flag(widgets_.solar.root, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scroll_dir(widgets_.solar.root, LV_DIR_VER);
+  makeScrollable(widgets_.solar.root);
   mountRows(widgets_.eco, parent, ecoNames, 7);
   mountRows(widgets_.temps, parent, tempNames, 4);
   mountRows(widgets_.alerts, parent, alertNames, 3);
-  mountRows(widgets_.gateway, parent, gateNames, 10);
+  static_assert(sizeof(gateNames) / sizeof(gateNames[0]) ==
+                    static_cast<size_t>(kGatewayRowCount),
+                "gateway row captions must match guest-button layout");
+  mountRows(widgets_.gateway, parent, gateNames, kGatewayRowCount);
   mountGuestButton(widgets_.gateway.root, this);
-  lv_obj_add_flag(widgets_.gateway.root, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scroll_dir(widgets_.gateway.root, LV_DIR_VER);
+  makeScrollable(widgets_.gateway.root);
   mountRows(widgets_.esp, parent, espNames, 10);
   mountAccountPage(widgets_.account, parent, this);
   mountRows(widgets_.plugs, parent, plugNames, 9);
-  lv_obj_add_flag(widgets_.plugs.root, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scroll_dir(widgets_.plugs.root, LV_DIR_VER);
+  makeScrollable(widgets_.plugs.root);
   mountRows(widgets_.smoke, parent, smokeNames, 5);
   mountRows(widgets_.link, parent, linkNames, 12);
-  lv_obj_add_flag(widgets_.link.root, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scroll_dir(widgets_.link.root, LV_DIR_VER);
-  lv_obj_add_flag(widgets_.esp.root, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_scroll_dir(widgets_.esp.root, LV_DIR_VER);
+  makeScrollable(widgets_.link.root);
+  makeScrollable(widgets_.esp.root);
   widgets_.cells.root = makeDetailRoot(parent);
   widgets_.cells.summary = makeLabeledRow(widgets_.cells.root, 12, "Span");
   for (int index = 0; index < kP4CellSlots; ++index) {

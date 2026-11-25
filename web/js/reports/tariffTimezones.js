@@ -22,8 +22,6 @@
 
   global.WattcycleTariffTimezones = {
     TIMEZONES: TIMEZONES,
-    /// Alias kept for older editor call sites that still say OPTIONS.
-    OPTIONS: TIMEZONES,
     isKnownTimezone: isKnownTimezone,
     DEFAULT: "Europe/Paris",
   };

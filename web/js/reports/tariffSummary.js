@@ -1,33 +1,29 @@
 (function (global) {
-  function renderTempoDays(td, row, hooks) {
+  function renderTempoDays(td, row, onOpenCalendar) {
     const wrap = document.createElement("div");
     wrap.className = "tempo-day-chip-row";
     wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J ·", row.today));
     wrap.appendChild(global.WattcycleTariffTempoChip.makeDayChip("J+1 ·", row.tomorrow));
     const open = document.createElement("button");
     open.type = "button";
-    open.className = "link-btn tempo-cal-link";
-    open.textContent = row.sourceLabel || "Calendrier Tempo";
+    open.className = "tempo-cal-link";
+    open.textContent = row.sourceLabel || global.WattcycleTariffTempoCalendar.CALENDAR_LABEL;
     open.title = "Ouvrir le calendrier Tempo";
-    open.addEventListener("click", function () {
-      if (hooks && typeof hooks.onOpenCalendar === "function") {
-        hooks.onOpenCalendar();
-      }
-    });
+    open.addEventListener("click", onOpenCalendar);
     wrap.appendChild(document.createTextNode(" · "));
     wrap.appendChild(open);
     td.appendChild(wrap);
   }
 
-  function renderValueCell(td, row, hooks) {
+  function renderValueCell(td, row, onOpenCalendar) {
     if (row.kind === "tempo-days") {
-      renderTempoDays(td, row, hooks);
+      renderTempoDays(td, row, onOpenCalendar);
       return;
     }
     td.textContent = row.value;
   }
 
-  function renderSummaryTable(container, config, hooks) {
+  function renderSummaryTable(container, config, onOpenCalendar) {
     container.innerHTML = "";
     const table = document.createElement("table");
     table.className = "data-table tariff-summary-table";
@@ -41,7 +37,7 @@
       th.scope = "row";
       th.textContent = row.label;
       const td = document.createElement("td");
-      renderValueCell(td, row, hooks || {});
+      renderValueCell(td, row, onOpenCalendar);
       tr.appendChild(th);
       tr.appendChild(td);
       tbody.appendChild(tr);

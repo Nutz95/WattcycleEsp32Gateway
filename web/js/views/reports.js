@@ -155,8 +155,9 @@
         tariffConfig = draft;
       });
     } catch (err) {
+      console.error("tariff editor mount failed", err);
       editorRoot.textContent =
-        "Tariff editor failed: " + (err && err.message ? err.message : "error");
+        "Échec de l’éditeur de tarifs : " + (err && err.message ? err.message : "erreur");
     }
   }
 

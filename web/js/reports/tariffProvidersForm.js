@@ -10,7 +10,13 @@
       )
     );
     global.WattcycleTariffProvidersActions.appendHubButtons(body, api);
-    global.WattcycleTariffTempoCalendar.attachButton(body, api);
+    const openCal = document.createElement("button");
+    openCal.type = "button";
+    openCal.textContent = global.WattcycleTariffTempoCalendar.CALENDAR_LABEL;
+    openCal.addEventListener("click", function () {
+      api.toggleCalendar();
+    });
+    body.appendChild(openCal);
     global.WattcycleTariffProvidersActions.appendProviderRows(body, cfg.providers);
     return body;
   }

@@ -2,6 +2,7 @@
   let root = null;
   let draft = null;
   let onChange = null;
+  let calendarPanel = null;
   const openState = { subscription: true, providers: false, manual: false };
 
   function cloneConfig(config) {
@@ -19,47 +20,18 @@
     if (onChange) onChange(cloneConfig(ensureDraft()));
   }
 
-  function ensureSummaryCalendarPanel() {
-    let panel = root.querySelector("[data-tempo-cal-panel]");
-    if (panel) {
-      return panel;
+  function toggleCalendar() {
+    if (!calendarPanel) {
+      return;
     }
-    const d = global.WattcycleTariffDom;
-    panel = d.el("div", "tempo-cal-panel");
-    panel.setAttribute("data-tempo-cal-panel", "1");
-    const status = d.el("p", "hint");
-    status.setAttribute("data-tempo-cal-status", "1");
-    const host = d.el("div", "tempo-cal-host");
-    host.setAttribute("data-tempo-cal-host", "1");
-    host.hidden = true;
-    panel.appendChild(status);
-    panel.appendChild(host);
-    const summary = root.querySelector("[data-tariff-summary]");
-    if (summary && summary.parentNode) {
-      summary.parentNode.insertBefore(panel, summary.nextSibling);
-    } else {
-      root.appendChild(panel);
-    }
-    return panel;
-  }
-
-  function openSummaryCalendar() {
-    const panel = ensureSummaryCalendarPanel();
-    const host = panel.querySelector("[data-tempo-cal-host]");
-    const status = panel.querySelector("[data-tempo-cal-status]");
-    panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    global.WattcycleTariffTempoCalendar.reveal(host, status, api()).catch(function () {
-      // Status line already carries the error.
-    });
+    calendarPanel.toggle(api());
   }
 
   function refreshSummary() {
     if (!root) return;
     const host = root.querySelector("[data-tariff-summary]");
     if (host) {
-      global.WattcycleTariffSummary.renderSummaryTable(host, ensureDraft(), {
-        onOpenCalendar: openSummaryCalendar,
-      });
+      global.WattcycleTariffSummary.renderSummaryTable(host, ensureDraft(), toggleCalendar);
     }
   }
 
@@ -75,6 +47,7 @@
       emit: emit,
       refreshSummary: refreshSummary,
       repaint: paint,
+      toggleCalendar: toggleCalendar,
     };
   }
 
@@ -83,16 +56,16 @@
     root.innerHTML = "";
     const cfg = ensureDraft();
     const d = global.WattcycleTariffDom;
+    const handle = api();
 
     root.appendChild(d.el("h3", null, "Récapitulatif"));
     const summaryHost = d.el("div", "tariff-summary");
     summaryHost.setAttribute("data-tariff-summary", "1");
     root.appendChild(summaryHost);
-    global.WattcycleTariffSummary.renderSummaryTable(summaryHost, cfg, {
-      onOpenCalendar: openSummaryCalendar,
-    });
+    calendarPanel = global.WattcycleTariffTempoCalendar.createPanel();
+    root.appendChild(calendarPanel.root);
+    global.WattcycleTariffSummary.renderSummaryTable(summaryHost, cfg, toggleCalendar);
 
-    const handle = api();
     const sub = global.WattcycleTariffAccordion.makeAccordion(
       "Abonnements",
       global.WattcycleTariffSubscriptionForm.render(cfg, handle),

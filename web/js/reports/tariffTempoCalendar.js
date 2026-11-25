@@ -1,4 +1,6 @@
 (function (global) {
+  const CALENDAR_LABEL = "Calendrier Tempo";
+
   function isoFromYmd(y, m, d) {
     const mm = m < 10 ? "0" + m : String(m);
     const dd = d < 10 ? "0" + d : String(d);
@@ -84,72 +86,83 @@
     return { from: isoFromYmd(y - 1, 9, 1), to: isoFromYmd(y, 8, 31) };
   }
 
-  function reveal(host, status, api) {
-    if (!host || !api || !api.draft) {
-      return Promise.reject(new Error("calendar host missing"));
+  function formatCalendarStatus(next) {
+    const byDate = (next.tempoCalendar && next.tempoCalendar.byDate) || {};
+    const predicted = (next.tempoCalendar && next.tempoCalendar.predicted) || {};
+    return (
+      "Jours: " +
+      Object.keys(byDate).length +
+      " officiels · " +
+      Object.keys(predicted).length +
+      " prévus"
+    );
+  }
+
+  function applyDraft(api, next) {
+    Object.keys(next).forEach(function (key) {
+      api.draft[key] = next[key];
+    });
+    api.emit();
+    api.refreshSummary();
+  }
+
+  function hidePanel(panel) {
+    panel.host.hidden = true;
+    panel.host.replaceChildren();
+    panel.status.textContent = "";
+  }
+
+  function togglePanel(panel, api) {
+    if (!api || !api.draft) {
+      panel.status.textContent = "Échec calendrier: draft manquant";
+      return Promise.resolve();
     }
-    if (!host.hidden && host.childNodes.length) {
-      host.hidden = true;
-      if (status) status.textContent = "";
-      return Promise.resolve(api.draft);
+    if (!panel.host.hidden && panel.host.childNodes.length) {
+      hidePanel(panel);
+      return Promise.resolve();
     }
-    if (status) status.textContent = "Chargement calendrier…";
-    host.hidden = false;
+    panel.status.textContent = "Chargement calendrier…";
+    panel.host.hidden = false;
+    panel.root.scrollIntoView({ block: "nearest", behavior: "smooth" });
     return pullCalendar(api.draft)
       .then(function (next) {
-        Object.keys(next).forEach(function (key) {
-          api.draft[key] = next[key];
-        });
-        if (status) {
-          status.textContent =
-            "Jours: " +
-            Object.keys((next.tempoCalendar && next.tempoCalendar.byDate) || {}).length +
-            " officiels · " +
-            Object.keys((next.tempoCalendar && next.tempoCalendar.predicted) || {}).length +
-            " prévus";
-        }
-        global.WattcycleTariffTempoCalendarRender.render(host, next);
-        if (api.emit) api.emit();
-        if (api.refreshSummary) api.refreshSummary();
-        return next;
+        applyDraft(api, next);
+        panel.status.textContent = formatCalendarStatus(next);
+        global.WattcycleTariffTempoCalendarRender.render(panel.host, next);
       })
       .catch(function (err) {
-        if (status) {
-          status.textContent =
-            "Échec calendrier: " + (err && err.message ? err.message : String(err));
-        }
-        host.hidden = true;
-        throw err;
+        panel.status.textContent =
+          "Échec calendrier: " + (err && err.message ? err.message : String(err));
+        panel.host.hidden = true;
+        panel.host.replaceChildren();
       });
   }
 
-  function attachButton(parent, api) {
-    const wrap = document.createElement("div");
-    wrap.className = "tempo-cal-panel";
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = "Calendrier Tempo";
+  function createPanel() {
+    const root = document.createElement("div");
+    root.className = "tempo-cal-panel";
+    const status = document.createElement("p");
+    status.className = "hint";
     const host = document.createElement("div");
     host.className = "tempo-cal-host";
     host.hidden = true;
-    const status = document.createElement("p");
-    status.className = "hint";
-    btn.addEventListener("click", function () {
-      reveal(host, status, api).catch(function () {
-        // Status line already carries the error.
-      });
-    });
-    wrap.appendChild(btn);
-    wrap.appendChild(status);
-    wrap.appendChild(host);
-    parent.appendChild(wrap);
+    root.appendChild(status);
+    root.appendChild(host);
+    const panel = { root: root, host: host, status: status };
+    panel.hide = function () {
+      hidePanel(panel);
+    };
+    panel.toggle = function (api) {
+      return togglePanel(panel, api);
+    };
+    return panel;
   }
 
   global.WattcycleTariffTempoCalendar = {
+    CALENDAR_LABEL: CALENDAR_LABEL,
     mergeHubCalendar: mergeHubCalendar,
     pullCalendar: pullCalendar,
-    reveal: reveal,
-    attachButton: attachButton,
+    createPanel: createPanel,
     countColors: countColors,
     shiftYear: shiftYear,
     seasonWindow: seasonWindow,
