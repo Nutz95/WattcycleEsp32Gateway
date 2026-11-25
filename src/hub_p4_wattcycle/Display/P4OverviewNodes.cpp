@@ -41,7 +41,7 @@ void P4OverviewView::mountEco(lv_obj_t* parent) {
   ecoSelf_ = makeValueLabel(ecoCard_);
   lv_obj_set_style_text_color(ecoSelf_, lv_color_hex(kSelf), 0);
   lv_obj_t* values[] = {ecoSoc_, ecoBatt_, ecoBalance_, ecoSelf_};
-  layoutCardText(ecoCard_, "EcoFlow", values, 4);
+  layoutCardText(ecoCard_, "EF Delta 3", values, 4);
   armEnergyCard(this, ecoCard_, HubPage::EcoFlow);
 }
 

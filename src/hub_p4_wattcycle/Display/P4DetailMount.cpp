@@ -70,7 +70,8 @@ void mountAccountPage(P4TextPage& page, lv_obj_t* parent, P4DetailPages* pages) 
 
 void mountGuestButton(lv_obj_t* parent, P4DetailPages* pages) {
   lv_obj_t* button = lv_btn_create(parent);
-  lv_obj_set_pos(button, 16, 560);
+  // After the 10 gateway rows (12 + 10 * 76) so Stream rows stay tappable.
+  lv_obj_set_pos(button, 16, 772);
   lv_obj_set_size(button, 448, 52);
   lv_obj_set_style_bg_color(button, lv_color_hex(kCard), 0);
   lv_obj_add_event_cb(button, onGuestTap, LV_EVENT_CLICKED, pages);
@@ -93,18 +94,18 @@ void mountRows(P4TextPage& page, lv_obj_t* parent, const char* const* names, int
 void P4DetailPages::mount(lv_obj_t* parent) {
   static const char* packNames[] = {"SOC", "Voltage", "Current", "Power", "Capacity", "Health",
                                     "Link", "Security"};
-  static const char* solarNames[] = {"Power", "Voltage", "Current", "Energy", "Capacity", "Temp",
+  static const char* solarNames[] = {"Power", "Voltage", "Current", "Today Wh", "Today Ah", "Temp",
                                     "Link", "Security"};
   static const char* ecoNames[] = {"SOC", "Battery", "AC out", "DC out", "USB", "Link", "Security"};
   static const char* tempNames[] = {"MOS", "PCB", "Probe 1", "Probe 2"};
   static const char* alertNames[] = {"Protection", "Fault", "Note"};
-  static const char* gateNames[] = {"Hub MAC", "BMS peer", "Eco peer", "Solar peer", "SM peer",
-                                    "Wi-Fi", "Guest"};
+  static const char* gateNames[] = {"Hub MAC", "BMS peer", "EF Delta 3", "Solar peer", "SM peer",
+                                    "Wi-Fi", "Guest", "EF Stream", "Stream W", "Stream err"};
   static const char* espNames[] = {"This MAC", "IP", "P4 heap", "P4 core 0", "P4 core 1",
                                   "P4 temp", "Uptime", "C6 heap", "SD card", "SD space"};
   static const char* linkNames[] = {"Wi-Fi", "Address", "BMS link", "BMS security", "Solar link",
-                                    "Solar security", "EcoFlow link", "EcoFlow security",
-                                    "SM link", "SM security"};
+                                    "Solar security", "EF Delta 3", "Delta 3 security",
+                                    "SM link", "SM security", "EF Stream", "Stream note"};
   static const char* plugNames[] = {"Total W", "Plug 1", "Plug 2", "Plug 3", "Plug 4", "Plug 5",
                                     "Plug 6", "Plug 7", "Plug 8"};
   static const char* smokeNames[] = {"Status", "Smoke 1", "Smoke 2", "Smoke 3", "Smoke 4"};
@@ -123,7 +124,7 @@ void P4DetailPages::mount(lv_obj_t* parent) {
   mountRows(widgets_.eco, parent, ecoNames, 7);
   mountRows(widgets_.temps, parent, tempNames, 4);
   mountRows(widgets_.alerts, parent, alertNames, 3);
-  mountRows(widgets_.gateway, parent, gateNames, 7);
+  mountRows(widgets_.gateway, parent, gateNames, 10);
   mountGuestButton(widgets_.gateway.root, this);
   lv_obj_add_flag(widgets_.gateway.root, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scroll_dir(widgets_.gateway.root, LV_DIR_VER);
@@ -133,7 +134,9 @@ void P4DetailPages::mount(lv_obj_t* parent) {
   lv_obj_add_flag(widgets_.plugs.root, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scroll_dir(widgets_.plugs.root, LV_DIR_VER);
   mountRows(widgets_.smoke, parent, smokeNames, 5);
-  mountRows(widgets_.link, parent, linkNames, 10);
+  mountRows(widgets_.link, parent, linkNames, 12);
+  lv_obj_add_flag(widgets_.link.root, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(widgets_.link.root, LV_DIR_VER);
   lv_obj_add_flag(widgets_.esp.root, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scroll_dir(widgets_.esp.root, LV_DIR_VER);
   widgets_.cells.root = makeDetailRoot(parent);

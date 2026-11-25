@@ -108,13 +108,14 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 ## Learned User Preferences
 
 - P4 panel bottom menu order: Bureau (Overview) first, Home second, Camera third, then domain pages (Plugs/Smoke/…), Account last; keep Link outside the scrolling menu.
-- Bureau overview grid is EcoFlow Delta 3 AC-in only; Home overview is Smart Meter grid + plugs + AC5000 stub + Other (grid − plugs − AC5000).
+- Bureau overview: EF Delta 3 (AC/DC/USB ports); EF Stream belongs on Home only, never on Bureau. Home: Smart Meter + plugs + EF Stream Modbus battery W (+chg/−disch) + Other.
+- P4 AC5000 Modbus: User env `ECOFLOW_AC5000_HOST` (optional `ECOFLOW_AC5000_PORT`/`UNIT`); read-only 40519–40527; never write heartbeat 40608. Enable Local API/Modbus on STREAM in EcoFlow app if TCP :502 refuses.
 - Web hub menu: Reports sits just before Account; guest can enable a Reports tab bit (`kTabReports`) independently of History.
 - Shelly smoke authorize/config UX should mirror plugs but stay a separate smoke-detector domain stack — do not fold smoke into plugs.
 - After meaningful P4/web work, run thermo-nuclear code-quality review and prefer atomic commits.
 - Prefer `dd/mm/yyyy` dates in P4 web UI and keep UTF-8 so symbols like `°` render cleanly (no mojibake separators).
 - Guest sessions must not expose MAC/IP/port or other network-identifying details.
-- Guest Account tab bits are append-only in `IGuestAccess` / `WattcycleGuestTabs` (Home + Smart Meter after Reports); live SM grid requires Home or Smart Meter bit, never Overview alone.
+- Guest Account tab bits are append-only in `IGuestAccess` / `WattcycleGuestTabs` (Home + Smart Meter + AC5000/EF Stream after Reports); live SM grid requires Home or Smart Meter bit, never Overview alone.
 
 ## Learned Workspace Facts
 

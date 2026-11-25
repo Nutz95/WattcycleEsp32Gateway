@@ -88,6 +88,9 @@ docs/local/
 Plans/
 plans/
 
+# Local IDE multi-root workspace (sibling machine paths)
+*.code-workspace
+
 # CursorCodingSkills local deploy (junctions / copies — re-run deploy.ps1)
 .cursor/
 tools/python_guardrails/

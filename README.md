@@ -91,7 +91,7 @@ XT369P stays on TTGO — Classic SPP is unavailable on ESP32-S3.
 |--------|-----|
 | Wattcycle / XDZN BMS (BLE) | [docs/WATTCYCLE_PROTOCOL.md](docs/WATTCYCLE_PROTOCOL.md) · upstream [qume/wattcycle_ble](https://github.com/qume/wattcycle_ble) |
 | ATorch XT369P (Classic SPP) | [docs/XT369P_PROTOCOL.md](docs/XT369P_PROTOCOL.md) |
-| EcoFlow DELTA 3 (BLE, read-only) | [docs/ECOFLOW_DELTA3_BRIDGE_PLAN.md](docs/ECOFLOW_DELTA3_BRIDGE_PLAN.md) · [GATT/auth protocol](docs/ECOFLOW_BLE_PROTOCOL.md) |
+| EcoFlow DELTA 3 (BLE, read-only) | [GATT/auth protocol](docs/ECOFLOW_BLE_PROTOCOL.md) |
 
 ### Wattcycle BLE (short)
 
@@ -209,6 +209,13 @@ drivers live in `third_party/jc4880_panel`. Pass the panel COM port.
 ```powershell
 .\scripts\flash_p4_panel.ps1 -CompileOnly
 .\scripts\flash_p4_panel.ps1 -Port COM25
+```
+
+Optional STREAM AC 5000 Modbus (P4 LAN poll, read-only — no heartbeat write):
+
+```powershell
+[Environment]::SetEnvironmentVariable("ECOFLOW_AC5000_HOST", "192.168.xxx.xxx", "User")
+# optional: ECOFLOW_AC5000_PORT=502, ECOFLOW_AC5000_UNIT=1
 ```
 
 This panel's ROM is `esp32p4-eco2` (before v3). The script builds that variant. A v3 bootloader resets in a loop and the panel stays black.
@@ -423,7 +430,7 @@ classDiagram
 
 Each target’s `main.cpp` constructs concrete adapters and injects them into that target’s `GatewayApplication` (interfaces only); auth `begin()` runs in `main` before the composition root.
 Auth is ISP-split: `EspWebGateway` depends on `IAuthSessionService` (login/setup start only — physical confirm/reset stay private on `AuthService`); display/buttons use `IAuthPhysicalConfirm` + shared `auth::AuthPrompt`.
-Browser chart history is **localStorage** (up to 24 h): live samples append continuously, and the History tab can **merge today’s SD CSV** (UTC day files under `/history/`) into that store so charts are complete after login. Picking another day in the list loads that CSV into the charts (gzip + IndexedDB day cache). CSV **v1** days only have pack/solar V·I·P; **v2** adds pack Ah/MOS/PCB and solar Wh/Ah; **v3** EcoFlow SoC/ports; **v4** Smart Meter Dual CT (`sm_ok,sm_grid_w,sm_energy_wh`). The **Bureau** tab is the office Delta 3 flow; **Home** is the house diagram (Smart Meter grid + plugs + AC5000 stub + Other residual). The **Smart Meter** tab charts today’s grid power/energy; History has a Smart Meter sub-tab for the selected SD day (gzip + IndexedDB). The dedicated **Wattcycle** tab shows pack live metrics + charts (no cell grid). **Reports** (signed-in) aggregates cached days and optional tariff costing.
+Browser chart history is **localStorage** (up to 24 h): live samples append continuously, and the History tab can **merge today’s SD CSV** (UTC day files under `/history/`) into that store so charts are complete after login. Picking another day in the list loads that CSV into the charts (gzip + IndexedDB day cache). CSV **v1** days only have pack/solar V·I·P; **v2** adds pack Ah/MOS/PCB and solar Wh/Ah; **v3** EcoFlow SoC/ports; **v4** Smart Meter Dual CT (`sm_ok,sm_grid_w,sm_energy_wh`). The **Bureau** tab is the office Delta 3 flow; **Home** is the house diagram (Smart Meter grid + plugs + AC5000 battery W via Modbus + Other residual). The **Smart Meter** tab charts today’s grid power/energy; History has a Smart Meter sub-tab for the selected SD day (gzip + IndexedDB). The dedicated **Wattcycle** tab shows pack live metrics + charts (no cell grid). **Reports** (signed-in) aggregates cached days and optional tariff costing.
 M5 overview clock uses local time via `POSIX_TIMEZONE` (default Europe/Paris `CET-1CEST,M3.5.0,M10.5.0/3`); SD filenames stay UTC.
 `scripts/check_guardrails.ps1` wraps shared `tools/esp_cpp_guardrails` (from sibling [CursorCodingSkills](../CursorCodingSkills); deploy with `.\deploy.ps1 -ProjectPath` this repo). It fails if files grow past limits, nested classes appear, a header under the opted-in trees defines more than one type, `UNIT_TEST` leaks into headers, or concrete adapter headers leak outside `main.cpp` / their domain. The P4 hub is one of those trees.
 

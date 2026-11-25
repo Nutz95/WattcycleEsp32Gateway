@@ -4,7 +4,7 @@
 
 namespace wattcycle::display {
 
-constexpr int kDetailRows = 10;
+constexpr int kDetailRows = 12;
 
 /// One text page: a root plus up to `kDetailRows` value labels.
 struct P4TextPage {

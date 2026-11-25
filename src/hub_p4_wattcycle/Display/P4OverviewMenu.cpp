@@ -21,7 +21,7 @@ const char* menuCaption(HubPage page) {
     case HubPage::Solar:
       return "Solar";
     case HubPage::EcoFlow:
-      return "EcoFlow";
+      return "EF Delta 3";
     case HubPage::Cells:
       return "Cells";
     case HubPage::Temps:
