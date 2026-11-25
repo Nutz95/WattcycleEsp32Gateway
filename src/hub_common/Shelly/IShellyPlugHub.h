@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Shelly/ShellyPlugFeed.h"
 #include "Shelly/ShellyPlugReading.h"
 
 #include <cstddef>
@@ -21,6 +22,8 @@ class IShellyPlugHub {
   virtual bool authorize(const char* id, const char* name) = 0;
   /// Change the display name of an authorized plug.
   virtual bool rename(const char* id, const char* name) = 0;
+  /// Set whether the plug is on grid or EF Stream AC UPS output.
+  virtual bool setFeed(const char* id, ShellyPlugFeed feed) = 0;
   /// Remove `id` from the whitelist.
   virtual bool revoke(const char* id) = 0;
   /// Copy current display name for an authorized id.

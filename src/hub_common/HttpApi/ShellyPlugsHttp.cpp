@@ -5,6 +5,7 @@
 #include "HttpApi/HttpReadDecision.h"
 #include "HttpApi/JsonField.h"
 #include "HttpApi/ShellyHttpSupport.h"
+#include "Shelly/ShellyPlugFeed.h"
 #include "Shelly/ShellyPlugLimits.h"
 #include "Shelly/ShellyPlugReading.h"
 
@@ -28,10 +29,10 @@ void appendReadingJson(char* json, size_t capacity, size_t& used, const shelly::
   used += static_cast<size_t>(std::snprintf(
       json + used, capacity - used,
       "\",\"watts\":%.1f,\"volts\":%.1f,\"amps\":%.3f,\"whTotal\":%.3f,\"whToday\":%.3f,"
-      "\"output\":%s,\"online\":%s,\"authorized\":%s}",
+      "\"output\":%s,\"online\":%s,\"authorized\":%s,\"feed\":\"%s\"}",
       reading.watts, reading.volts, reading.amps, reading.whTotal, reading.whToday,
       reading.output ? "true" : "false", reading.online ? "true" : "false",
-      reading.authorized ? "true" : "false"));
+      reading.authorized ? "true" : "false", shelly::shellyPlugFeedToCString(reading.feed)));
 }
 
 bool dateLooksUtc(const String& date) {
@@ -211,6 +212,41 @@ void ShellyPlugsHttp::handleRename() {
   ShellyHttpSupport::sendJson(server_, 200, json);
 }
 
+void ShellyPlugsHttp::handleFeed() {
+  if (plugs_ == nullptr) {
+    ShellyHttpSupport::sendJson(server_, 404, "{\"error\":\"unavailable\"}");
+    return;
+  }
+  if (!ShellyHttpSupport::requireAuth(server_, sessions_)) {
+    return;
+  }
+  char body[160] = {};
+  if (!ShellyHttpSupport::copyPlainBody(server_, body, sizeof(body))) {
+    ShellyHttpSupport::sendJson(server_, 400, "{\"error\":\"invalid_json\"}");
+    return;
+  }
+  char id[shelly::kShellyIdCapacity] = {};
+  char feedName[16] = {};
+  if (!extractJsonStringField(body, "id", id, sizeof(id)) ||
+      !extractJsonStringField(body, "feed", feedName, sizeof(feedName))) {
+    ShellyHttpSupport::sendJson(server_, 400, "{\"error\":\"invalid_json\"}");
+    return;
+  }
+  shelly::ShellyPlugFeed feed = shelly::ShellyPlugFeed::Grid;
+  if (!shelly::shellyPlugFeedFromCString(feedName, feed)) {
+    ShellyHttpSupport::sendJson(server_, 400, "{\"error\":\"bad_feed\"}");
+    return;
+  }
+  if (!plugs_->setFeed(id, feed)) {
+    ShellyHttpSupport::sendJson(server_, 400, "{\"error\":\"feed_failed\"}");
+    return;
+  }
+  char okJson[48] = {};
+  std::snprintf(okJson, sizeof(okJson), "{\"ok\":true,\"feed\":\"%s\"}",
+                shelly::shellyPlugFeedToCString(feed));
+  ShellyHttpSupport::sendJson(server_, 200, okJson);
+}
+
 void ShellyPlugsHttp::handleRevoke() {
   if (plugs_ == nullptr) {
     ShellyHttpSupport::sendJson(server_, 404, "{\"error\":\"unavailable\"}");
@@ -275,6 +311,7 @@ void ShellyPlugsHttp::registerRoutes() {
   server_.on("/api/plugs/listen", HTTP_POST, [this]() { handleListen(); });
   server_.on("/api/plugs/authorize", HTTP_POST, [this]() { handleAuthorize(); });
   server_.on("/api/plugs/rename", HTTP_POST, [this]() { handleRename(); });
+  server_.on("/api/plugs/feed", HTTP_POST, [this]() { handleFeed(); });
   server_.on("/api/plugs/revoke", HTTP_POST, [this]() { handleRevoke(); });
   server_.on("/api/history/plugs/day", HTTP_GET, [this]() { handleHistoryDay(); });
 }

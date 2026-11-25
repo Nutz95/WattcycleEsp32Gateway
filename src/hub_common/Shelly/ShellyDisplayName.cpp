@@ -18,7 +18,7 @@ bool ShellyDisplayName::sanitize(const char* name, char* out, size_t capacity) {
   for (const char* cursor = name; *cursor != '\0' && written + 1 < capacity; ++cursor) {
     const unsigned char ch = static_cast<unsigned char>(*cursor);
     if (ch < 32u || ch == 127u || ch == '|' || ch == '\n' || ch == '\r' || ch == '"' ||
-        ch == '\\' || ch == ',') {
+        ch == '\\' || ch == ',' || ch == ';' || ch == '=') {
       continue;
     }
     out[written++] = static_cast<char>(ch);

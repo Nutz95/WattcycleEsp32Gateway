@@ -19,6 +19,7 @@ class ShellyPlugHub : public IShellyPlugHub {
   void setListen(bool open, uint32_t nowMs) override;
   bool authorize(const char* id, const char* name) override;
   bool rename(const char* id, const char* name) override;
+  bool setFeed(const char* id, ShellyPlugFeed feed) override;
   bool revoke(const char* id) override;
   bool copyName(const char* id, char* out, size_t capacity) const override;
 

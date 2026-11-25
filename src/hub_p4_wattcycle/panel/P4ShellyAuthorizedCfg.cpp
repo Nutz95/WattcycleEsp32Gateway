@@ -9,12 +9,28 @@
 namespace wattcycle::panel {
 namespace {
 
+constexpr const char* kStreamAcSuffix = ";streamAc";
+
+void parseNameAndFeed(char* right, shelly::ShellyDeviceIdentity& entry) {
+  entry.feed = shelly::ShellyPlugFeed::Grid;
+  if (right == nullptr) {
+    entry.name[0] = '\0';
+    return;
+  }
+  char* marker = std::strstr(right, kStreamAcSuffix);
+  if (marker != nullptr && marker[std::strlen(kStreamAcSuffix)] == '\0') {
+    *marker = '\0';
+    entry.feed = shelly::ShellyPlugFeed::StreamAc;
+  }
+  util::copyCString(entry.name, sizeof(entry.name), right);
+}
+
 bool appendLineEntry(shelly::ShellyDeviceIdentity* out, size_t capacity, size_t& count,
                      char* line) {
   if (count >= capacity || line == nullptr) {
     return false;
   }
-  if (std::strcmp(line, "v1") == 0) {
+  if (std::strcmp(line, "v1") == 0 || std::strcmp(line, "v2") == 0) {
     return false;
   }
   char* sep = std::strchr(line, '=');
@@ -23,7 +39,7 @@ bool appendLineEntry(shelly::ShellyDeviceIdentity* out, size_t capacity, size_t&
   }
   *sep = '\0';
   util::copyCString(out[count].id, sizeof(out[count].id), line);
-  util::copyCString(out[count].name, sizeof(out[count].name), sep + 1);
+  parseNameAndFeed(sep + 1, out[count]);
   ++count;
   return true;
 }
@@ -40,7 +56,7 @@ size_t loadShellyAuthorizedCfg(const char* path, shelly::ShellyDeviceIdentity* o
     return 0;
   }
   size_t count = 0;
-  char line[96] = {};
+  char line[128] = {};
   size_t used = 0;
   while (file.available() && count < capacity) {
     const int next = file.read();
@@ -77,14 +93,18 @@ bool saveShellyAuthorizedCfg(const char* path, const shelly::ShellyDeviceIdentit
   if (!file) {
     return false;
   }
-  file.println("v1");
+  file.println("v2");
   for (size_t i = 0; i < count; ++i) {
     if (entries == nullptr || entries[i].id[0] == '\0') {
       continue;
     }
     file.print(entries[i].id);
     file.print('=');
-    file.println(entries[i].name[0] != '\0' ? entries[i].name : entries[i].id);
+    file.print(entries[i].name[0] != '\0' ? entries[i].name : entries[i].id);
+    if (entries[i].feed == shelly::ShellyPlugFeed::StreamAc) {
+      file.print(kStreamAcSuffix);
+    }
+    file.println();
   }
   file.close();
   return true;

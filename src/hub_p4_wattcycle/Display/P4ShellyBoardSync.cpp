@@ -1,5 +1,6 @@
 #include "Display/P4ShellyBoardSync.h"
 
+#include "Shelly/ShellyPlugFeed.h"
 #include "Util/SafeCopy.h"
 
 namespace wattcycle::display {
@@ -15,6 +16,7 @@ void fillPlugsFields(P4PlugsFields& fields, const shelly::IShellyPlugHub& hub, u
     fields.whToday[i] = readings[i].whToday;
     fields.online[i] = readings[i].online;
     fields.output[i] = readings[i].output;
+    fields.streamAc[i] = readings[i].feed == shelly::ShellyPlugFeed::StreamAc;
     if (readings[i].online) {
       total += readings[i].watts;
     }

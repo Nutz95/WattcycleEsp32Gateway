@@ -15,6 +15,7 @@ struct P4PlugsFields {
   float whToday[shelly::kMaxShellyPlugs] = {};
   bool online[shelly::kMaxShellyPlugs] = {};
   bool output[shelly::kMaxShellyPlugs] = {};
+  bool streamAc[shelly::kMaxShellyPlugs] = {};
 };
 
 }  // namespace wattcycle::display

@@ -13,6 +13,36 @@
     return plug.whToday.toFixed(1) + " Wh today";
   }
 
+  function ensureFeedSelect(bubble, plug) {
+    const edit = bubble.querySelector(".plug-bubble-edit");
+    if (!edit) return;
+    let select = edit.querySelector("[data-plug-feed]");
+    if (!select) {
+      select = document.createElement("select");
+      select.setAttribute("data-plug-feed", "1");
+      select.innerHTML =
+        '<option value="grid">Fed from grid</option>' +
+        '<option value="streamAc">Fed from Stream AC out</option>';
+      select.addEventListener("change", function () {
+        const id = bubble.getAttribute("data-plug-id");
+        fetch("/api/plugs/feed", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: id, feed: select.value }),
+        }).then(function (res) {
+          if (!res.ok) throw new Error("feed");
+          return admin.refresh();
+        });
+      });
+      edit.appendChild(select);
+    }
+    const feed = plug.feed === "streamAc" ? "streamAc" : "grid";
+    if (document.activeElement !== select) {
+      select.value = feed;
+    }
+  }
+
   function paintMetrics(bubble, plug, title) {
     bubble.querySelector(".plug-bubble-title").textContent = title;
     bubble.querySelector(".plug-bubble-id").textContent = plug.id;
@@ -24,6 +54,9 @@
     metrics.querySelector(".plug-bubble-relay").textContent = plug.output ? "ON" : "OFF";
     bubble.classList.toggle("is-offline", !plug.online);
     bubble.classList.toggle("is-on", !!plug.output && !!plug.online);
+    if (plug.authorized) {
+      ensureFeedSelect(bubble, plug);
+    }
   }
 
   function gotoHistory(plugId) {
@@ -46,6 +79,11 @@
     emptyPostingOpen: "Waiting for UDP frames...",
     emptyPostingClosed: "Turn on listen to discover unknown plugs.",
     unavailableText: "Plugs API unavailable on this hub.",
+    afterRefresh: function (body) {
+      if (global.WattcyclePlugFeeds) {
+        global.WattcyclePlugFeeds.remember((body && body.authorized) || []);
+      }
+    },
     onAuthorizedActions: function (actions, plug) {
       const histBtn = document.createElement("button");
       histBtn.type = "button";

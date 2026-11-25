@@ -24,6 +24,7 @@ class ShellyPlugsHttp {
   void handleListen();
   void handleAuthorize();
   void handleRename();
+  void handleFeed();
   void handleRevoke();
   void handleHistoryDay();
 

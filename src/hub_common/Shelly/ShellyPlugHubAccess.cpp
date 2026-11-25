@@ -117,6 +117,18 @@ bool ShellyPlugHub::rename(const char* id, const char* name) {
   return persistAuthorized();
 }
 
+bool ShellyPlugHub::setFeed(const char* id, ShellyPlugFeed feed) {
+  const int index = findById(id);
+  if (index < 0 || !slots_[static_cast<size_t>(index)].authorized) {
+    return false;
+  }
+  ShellyPlugSlot& slot = slots_[static_cast<size_t>(index)];
+  slot.identity.feed = feed;
+  slot.reading.feed = feed;
+  markDirty();
+  return persistAuthorized();
+}
+
 bool ShellyPlugHub::revoke(const char* id) {
   const int index = findById(id);
   if (index < 0) {
@@ -156,6 +168,7 @@ void ShellyPlugHub::fillReading(const ShellyPlugSlot& slot, ShellyPlugReading& o
                                 uint32_t nowMs) const {
   out = slot.reading;
   out.authorized = slot.authorized;
+  out.feed = slot.identity.feed;
   util::copyCString(out.id, sizeof(out.id), slot.identity.id);
   util::copyCString(out.name, sizeof(out.name), slot.identity.name);
   if (out.name[0] == '\0') {

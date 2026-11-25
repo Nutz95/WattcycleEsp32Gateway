@@ -6,7 +6,7 @@
 
 namespace wattcycle::display {
 
-/// Build the house flow from Smart Meter + authorized plugs (AC5000 stubbed at 0 W).
+/// Build the house flow from Smart Meter + plugs + AC5000 battery watts.
 P4HomeFlow buildP4HomeFlow(const telemetry::ITelemetryStore& store, const P4PlugsFields& plugs);
 
 }  // namespace wattcycle::display

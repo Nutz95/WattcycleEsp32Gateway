@@ -42,6 +42,23 @@ void setWattsLabel(lv_obj_t* label, bool active, int watts) {
   lv_obj_set_style_text_color(label, lv_color_hex(kAccent), 0);
 }
 
+void setWattsLabelLinked(lv_obj_t* label, bool linkUp, bool meterValid, int watts) {
+  if (label == nullptr) {
+    return;
+  }
+  if (!linkUp) {
+    lv_label_set_text(label, "-- W");
+    lv_obj_set_style_text_color(label, lv_color_hex(kDanger), 0);
+    return;
+  }
+  if (!meterValid) {
+    lv_label_set_text(label, "-- W");
+    lv_obj_set_style_text_color(label, lv_color_hex(kMuted), 0);
+    return;
+  }
+  setWattsLabel(label, true, watts);
+}
+
 void paintEdge(lv_obj_t* line, bool active) {
   if (line == nullptr) {
     return;
@@ -68,7 +85,7 @@ void P4HomeView::mountLoads(lv_obj_t* parent) {
   acCard_ = makeCard(parent, 174, kHomeLoadY, kHomeLoadW, kHomeLoadH);
   acWatts_ = makeValueLabel(acCard_);
   lv_obj_t* acVals[] = {acWatts_};
-  layoutCardText(acCard_, "AC5000", acVals, 1);
+  layoutCardText(acCard_, "EF Stream", acVals, 1);
 
   otherCard_ = makeCard(parent, 324, kHomeLoadY, kHomeLoadW, kHomeLoadH);
   otherWatts_ = makeValueLabel(otherCard_);
@@ -126,7 +143,7 @@ void P4HomeView::mount(lv_obj_t* parent) {
   mountEdges(root_);
   mountPlugList(root_);
   lv_obj_t* hint = makeValueLabel(root_);
-  lv_label_set_text(hint, "Other = grid - plugs - AC5000");
+  lv_label_set_text(hint, "Other = grid - grid plugs - Stream W");
   lv_obj_set_width(hint, 440);
   lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 680);
@@ -148,8 +165,9 @@ void P4HomeView::apply(const P4HomeFlow& flow) {
   paintFlowNode(gridCard_, flow.gridValid && std::fabs(static_cast<float>(flow.gridW)) > kHomeEps);
   setWattsLabel(plugsWatts_, flow.plugsActive || flow.plugCount > 0, flow.plugsW);
   paintFlowNode(plugsCard_, flow.plugsActive);
-  setWattsLabel(acWatts_, flow.ac5000Active, flow.ac5000W);
-  paintFlowNode(acCard_, flow.ac5000Active);
+  // AC card shows Stream battery W when live; stream-AC plug sum is listed below.
+  setWattsLabelLinked(acWatts_, flow.ac5000Link, flow.ac5000Valid, flow.ac5000W);
+  paintRadio(acCard_, flow.ac5000Link ? P4Link::Up : P4Link::Down);
   setWattsLabel(otherWatts_, flow.gridValid, flow.otherW);
   paintFlowNode(otherCard_, flow.otherActive);
 
@@ -165,13 +183,14 @@ void P4HomeView::apply(const P4HomeFlow& flow) {
       lv_obj_add_flag(plugRows_[i], LV_OBJ_FLAG_HIDDEN);
       continue;
     }
-    char line[48];
+    char line[56];
     const char* name = flow.plugNames[i][0] != '\0' ? flow.plugNames[i] : "plug";
+    const char* feed = flow.plugStreamAc[i] ? "AC" : "G";
     if (!flow.plugOnline[i]) {
-      std::snprintf(line, sizeof(line), "%s  offline", name);
+      std::snprintf(line, sizeof(line), "%s [%s] offline", name, feed);
       lv_obj_set_style_text_color(plugRows_[i], lv_color_hex(kDanger), 0);
     } else {
-      std::snprintf(line, sizeof(line), "%s  %d W", name, flow.plugWatts[i]);
+      std::snprintf(line, sizeof(line), "%s [%s] %d W", name, feed, flow.plugWatts[i]);
       lv_obj_set_style_text_color(plugRows_[i], lv_color_hex(kInk), 0);
     }
     lv_label_set_text(plugRows_[i], line);

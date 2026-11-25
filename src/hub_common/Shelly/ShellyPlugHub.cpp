@@ -34,6 +34,7 @@ void ShellyPlugHub::begin() {
     util::copyCString(slots_[slot].reading.name, sizeof(slots_[slot].reading.name),
                       loaded[i].name);
     slots_[slot].reading.authorized = true;
+    slots_[slot].reading.feed = loaded[i].feed;
     ++slot;
   }
   float baselines[kMaxShellyPlugs] = {};

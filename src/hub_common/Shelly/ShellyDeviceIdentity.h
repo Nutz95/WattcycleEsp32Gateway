@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Shelly/ShellyPlugFeed.h"
 #include "Shelly/ShellyPlugLimits.h"
 
 namespace wattcycle::shelly {
@@ -8,6 +9,9 @@ namespace wattcycle::shelly {
 struct ShellyDeviceIdentity {
   char id[kShellyIdCapacity] = {};
   char name[kShellyNameCapacity] = {};
+  /// Plug feed only; smoke detectors ignore and keep Grid.
+  ShellyPlugFeed feed = ShellyPlugFeed::Grid;
 };
 
 }  // namespace wattcycle::shelly
+

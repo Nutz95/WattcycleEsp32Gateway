@@ -9,7 +9,7 @@
     <svg class="system-flow" viewBox="0 0 360 300" role="group" aria-labelledby="homeFlowTitle"
          aria-describedby="homeFlowDesc" preserveAspectRatio="xMidYMin meet">
       <title id="homeFlowTitle">House power flow</title>
-      <desc id="homeFlowDesc">Smart Meter grid, Shelly plugs, EcoFlow AC5000, and residual Other</desc>
+      <desc id="homeFlowDesc">Smart Meter grid, Shelly plugs, EF Stream, and residual Other</desc>
       <defs>
         <marker id="homeFlowArrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
           <path d="M0,0 L8,4 L0,8 Z" fill="currentColor" />
@@ -35,10 +35,11 @@
         <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblPlugsW">-- W</text>
       </g>
 
-      <g id="homeNodeAc5000" class="flow-node" transform="translate(126,128)">
+      <g id="homeNodeAc5000" class="flow-node flow-node-link link-down" data-goto="ac5000"
+         role="button" tabindex="0" aria-label="Open EF Stream" transform="translate(126,128)">
         <rect width="108" height="56" rx="8" />
-        <text x="54" y="22" text-anchor="middle" class="flow-node-title">AC5000</text>
-        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblAc5000W">soon</text>
+        <text x="54" y="22" text-anchor="middle" class="flow-node-title">EF Stream</text>
+        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblAc5000W">-- W</text>
       </g>
 
       <g id="homeNodeOther" class="flow-node" transform="translate(236,128)">
@@ -51,5 +52,5 @@
     </svg>
   </div>
   <div class="metrics" id="homePlugList"></div>
-  <p class="hint">Other = Smart Meter grid − sum(plugs) − AC5000. +W import · −W export. AC5000 waits for its bridge.</p>
+  <p class="hint">Other = Smart Meter grid − grid plugs − EF Stream battery W. Plugs on Stream AC out are listed but not subtracted as grid loads.</p>
 </section>

@@ -130,6 +130,22 @@ void test_hub_strips_comma_from_name() {
   TEST_ASSERT_FALSE(hub.rename("shellyplugmg3-70af09e16164", ",,,"));
 }
 
+void test_hub_set_feed_stream_ac() {
+  wattcycle::shelly::NullShellyPlugConfigStore store;
+  wattcycle::shelly::ShellyPlugHub hub(&store);
+  hub.begin();
+  hub.setListen(true, 1);
+  hub.ingest(kStatus, 1, 1700000000);
+  TEST_ASSERT_TRUE(hub.authorize("shellyplugmg3-70af09e16164", "Frigo"));
+  wattcycle::shelly::ShellyPlugReading out[8] = {};
+  TEST_ASSERT_EQUAL_UINT32(1, hub.snapshotAuthorized(out, 8, 1));
+  TEST_ASSERT_TRUE(out[0].feed == wattcycle::shelly::ShellyPlugFeed::Grid);
+  TEST_ASSERT_TRUE(hub.setFeed("shellyplugmg3-70af09e16164",
+                               wattcycle::shelly::ShellyPlugFeed::StreamAc));
+  TEST_ASSERT_EQUAL_UINT32(1, hub.snapshotAuthorized(out, 8, 1));
+  TEST_ASSERT_TRUE(out[0].feed == wattcycle::shelly::ShellyPlugFeed::StreamAc);
+}
+
 void test_hub_rejects_overflow_authorize() {
   wattcycle::shelly::NullShellyPlugConfigStore store;
   wattcycle::shelly::ShellyPlugHub hub(&store);
@@ -155,6 +171,7 @@ int main(int, char**) {
   RUN_TEST(test_hub_ignores_unknown_without_listen);
   RUN_TEST(test_hub_listen_authorize_rename_day_delta);
   RUN_TEST(test_hub_strips_comma_from_name);
+  RUN_TEST(test_hub_set_feed_stream_ac);
   RUN_TEST(test_hub_rejects_overflow_authorize);
   return UNITY_END();
 }

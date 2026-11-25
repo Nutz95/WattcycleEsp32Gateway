@@ -1,7 +1,6 @@
 (function (global) {
   const FLOW_EPS_W = 3;
-  let plugsCache = { authorized: [], fetchedAt: 0 };
-  let plugsInflight = null;
+  const feeds = global.WattcyclePlugFeeds;
 
   function fmtW(value) {
     if (value === undefined || value === null || Number.isNaN(value)) {
@@ -29,12 +28,12 @@
     node.classList.toggle("link-down", !up);
   }
 
-  function sumPlugs(authorized) {
+  function sumPlugs(authorized, streamAcOnly) {
     let total = 0;
     (authorized || []).forEach(function (plug) {
-      if (plug && plug.online && typeof plug.watts === "number") {
-        total += plug.watts;
-      }
+      if (!plug || !plug.online || typeof plug.watts !== "number") return;
+      if (feeds.isStreamAc(plug) !== !!streamAcOnly) return;
+      total += plug.watts;
     });
     return total;
   }
@@ -51,7 +50,8 @@
     }
     authorized.forEach(function (plug) {
       const row = document.createElement("article");
-      const name = plug.name || plug.id || "plug";
+      const feed = feeds.isStreamAc(plug) ? "Stream AC" : "Grid";
+      const name = (plug.name || plug.id || "plug") + " · " + feed;
       const power = !plug.online ? "offline" : Math.round(Number(plug.watts) || 0) + " W";
       row.innerHTML = "<span></span><strong></strong>";
       row.querySelector("span").textContent = name;
@@ -60,64 +60,48 @@
     });
   }
 
-  function refreshPlugs() {
-    const now = Date.now();
-    if (plugsCache.fetchedAt && now - plugsCache.fetchedAt < 2500) {
-      return Promise.resolve(plugsCache);
-    }
-    if (plugsInflight) {
-      return plugsInflight;
-    }
-    plugsInflight = fetch("/api/plugs", { credentials: "same-origin" })
-      .then(function (res) {
-        if (!res.ok) throw new Error("plugs " + res.status);
-        return res.json();
-      })
-      .then(function (body) {
-        plugsCache = {
-          authorized: Array.isArray(body.authorized) ? body.authorized : [],
-          fetchedAt: Date.now(),
-        };
-        return plugsCache;
-      })
-      .catch(function () {
-        return plugsCache;
-      })
-      .finally(function () {
-        plugsInflight = null;
-      });
-    return plugsInflight;
-  }
-
   function paintHome(data, plugs) {
     const sm = (data && data.smartMeter) || {};
+    const ac = (data && data.ac5000) || {};
     const gw = (data && data.gateway) || {};
     const link = !!sm.linkFresh || !!gw.smartMeterLink;
     const gridValid = link && !!sm.powerValid;
     const gridW = gridValid ? Number(sm.gridPowerW) : NaN;
-    const plugsW = sumPlugs(plugs.authorized);
-    const ac5000W = 0;
-    const otherW = gridValid ? gridW - plugsW - ac5000W : NaN;
+    const gridPlugsW = sumPlugs(plugs.authorized, false);
+    const streamPlugsW = sumPlugs(plugs.authorized, true);
+    const acLive = !!ac.linkFresh || !!gw.ac5000Link;
+    const acValid = acLive && !!ac.meterValid;
+    const ac5000W = acValid ? Number(ac.batteryPowerW) || 0 : 0;
+    const otherW = gridValid ? gridW - gridPlugsW - ac5000W : NaN;
 
     const summary = document.getElementById("homeFlowSummary");
     if (summary) {
       const parts = [];
       if (link) parts.push("Smart Meter live");
       if ((plugs.authorized || []).length) parts.push((plugs.authorized || []).length + " plugs");
-      parts.push("AC5000 pending");
+      parts.push(acValid ? "EF Stream live" : "EF Stream offline");
       summary.textContent = parts.join(" · ");
     }
 
     setText("homeLblGridW", fmtW(gridValid ? gridW : null));
     setLinkNode("homeNodeGrid", link && !!sm.bleConnected);
-    setEdge("homeEdgeGridPlugs", Math.abs(plugsW) > FLOW_EPS_W);
-    setText("homeLblPlugsW", fmtW(plugsW));
+    setEdge("homeEdgeGridPlugs", Math.abs(gridPlugsW) > FLOW_EPS_W);
+    setText("homeLblPlugsW", fmtW(gridPlugsW));
     setLinkNode("homeNodePlugs", (plugs.authorized || []).some(function (p) {
-      return p && p.online;
+      return p && p.online && !feeds.isStreamAc(p);
     }));
 
-    setText("homeLblAc5000W", "soon");
-    setEdge("homeEdgeGridAc", false);
+    const acLabel = acValid
+      ? ac5000W
+      : streamPlugsW > FLOW_EPS_W
+        ? streamPlugsW
+        : null;
+    setText("homeLblAc5000W", fmtW(acLabel));
+    setLinkNode("homeNodeAc5000", acLive || streamPlugsW > FLOW_EPS_W);
+    setEdge(
+      "homeEdgeGridAc",
+      (acValid && Math.abs(ac5000W) > FLOW_EPS_W) || streamPlugsW > FLOW_EPS_W
+    );
 
     setText("homeLblOtherW", fmtW(Number.isFinite(otherW) ? otherW : null));
     setEdge("homeEdgeGridOther", Number.isFinite(otherW) && Math.abs(otherW) > FLOW_EPS_W);
@@ -125,14 +109,14 @@
     const bal = document.getElementById("homeLblBalance");
     if (bal) {
       bal.textContent = Number.isFinite(otherW)
-        ? "Other = grid − plugs − AC5000"
+        ? "Other = grid − grid plugs − Stream W · AC plugs " + Math.round(streamPlugsW) + " W"
         : "";
     }
     paintPlugList(plugs.authorized);
   }
 
   function renderHome(data) {
-    refreshPlugs().then(function (plugs) {
+    feeds.refresh().then(function (plugs) {
       paintHome(data || {}, plugs);
     });
   }

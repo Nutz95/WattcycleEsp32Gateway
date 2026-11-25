@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Shelly/ShellyPlugFeed.h"
 #include "Shelly/ShellyPlugLimits.h"
 
 #include <cstdint>
@@ -23,7 +24,9 @@ struct ShellyPlugReading {
   bool hasAmps = false;
   bool hasWhTotal = false;
   bool hasOutput = false;
+  ShellyPlugFeed feed = ShellyPlugFeed::Grid;
   uint32_t lastMs = 0;
 };
 
 }  // namespace wattcycle::shelly
+
