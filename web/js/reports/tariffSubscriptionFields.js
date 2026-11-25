@@ -52,7 +52,7 @@
   function appendTimezoneSelect(body, api) {
     const d = global.WattcycleTariffDom;
     const tz = document.createElement("select");
-    global.WattcycleTariffTimezones.OPTIONS.forEach(function (opt) {
+    global.WattcycleTariffTimezones.TIMEZONES.forEach(function (opt) {
       const o = document.createElement("option");
       o.value = opt.id;
       o.textContent = opt.label;

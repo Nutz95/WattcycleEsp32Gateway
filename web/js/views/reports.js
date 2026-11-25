@@ -147,10 +147,16 @@
 
   function mountTariffEditor() {
     const editorRoot = document.getElementById("reportsTariffEditor");
-    if (editorRoot && global.WattcycleTariffEditor) {
+    if (!editorRoot || !global.WattcycleTariffEditor) {
+      return;
+    }
+    try {
       global.WattcycleTariffEditor.mount(editorRoot, tariffConfig, function (draft) {
         tariffConfig = draft;
       });
+    } catch (err) {
+      editorRoot.textContent =
+        "Tariff editor failed: " + (err && err.message ? err.message : "error");
     }
   }
 
