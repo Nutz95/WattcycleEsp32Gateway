@@ -23,10 +23,11 @@ enum class HubPage : uint8_t {
   Plugs,
   Smoke,
   Link,
-  Home
+  Home,
+  Ac5000
 };
 
-constexpr uint8_t kHubPageCount = static_cast<uint8_t>(HubPage::Home) + 1u;
+constexpr uint8_t kHubPageCount = static_cast<uint8_t>(HubPage::Ac5000) + 1u;
 
 }  // namespace wattcycle::display
 

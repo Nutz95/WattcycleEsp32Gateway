@@ -10,6 +10,7 @@ struct P4DetailWidgets {
   P4TextPage wattcycle;
   P4TextPage solar;
   P4TextPage eco;
+  P4TextPage ac5000;
   P4CellWidgets cells;
   P4TextPage temps;
   P4TextPage alerts;

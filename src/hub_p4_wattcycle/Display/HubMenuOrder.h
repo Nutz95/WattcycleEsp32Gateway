@@ -10,8 +10,8 @@ namespace wattcycle::display {
 /// Bottom-strip order (independent of HubPage enum ordinals). Link is omitted.
 constexpr HubPage kHubMenuOrder[] = {
     HubPage::Overview, HubPage::Home,   HubPage::Camera, HubPage::Wattcycle, HubPage::Solar,
-    HubPage::EcoFlow,  HubPage::Cells,  HubPage::Temps,  HubPage::Alerts,    HubPage::Gateway,
-    HubPage::Esp,      HubPage::Plugs,  HubPage::Smoke,  HubPage::Account};
+    HubPage::EcoFlow,  HubPage::Ac5000, HubPage::Cells,  HubPage::Temps,     HubPage::Alerts,
+    HubPage::Gateway,  HubPage::Esp,    HubPage::Plugs,  HubPage::Smoke,     HubPage::Account};
 
 constexpr uint8_t kHubMenuCount =
     static_cast<uint8_t>(sizeof(kHubMenuOrder) / sizeof(kHubMenuOrder[0]));

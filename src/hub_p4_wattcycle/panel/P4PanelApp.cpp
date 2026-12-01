@@ -124,6 +124,7 @@ void paintBoard() {
   display::fillSmokeFields(board.smoke, shellySmokeHub, millis());
   display::fillTempoFields(board.tempo, tariffHub.tempo());
   board.home = display::buildP4HomeFlow(store, board.plugs);
+  board.ac5000.streamPlugsW = board.home.streamPlugsW;
   overview.apply(board.overview);
   overview.applyHome(board.home);
   overview.applySmoke(board.smoke);
@@ -349,6 +350,9 @@ void loopPanel() {
     dirty = true;
   }
   ntpClock.loop(board.gateway.wifiUp);
+  // Publish NTP to the store every loop so the radio-task solar soft-day enrich
+  // does not wait on the 1 Hz health sampler.
+  store.setNtpSynced(ntpClock.isSynced());
   if (dirty) {
     paintBoard();
   }

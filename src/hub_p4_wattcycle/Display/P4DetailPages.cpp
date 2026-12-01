@@ -62,6 +62,7 @@ void P4DetailPages::show(HubPage page) {
   reveal(widgets_.wattcycle.root, page == HubPage::Wattcycle);
   reveal(widgets_.solar.root, page == HubPage::Solar);
   reveal(widgets_.eco.root, page == HubPage::EcoFlow);
+  reveal(widgets_.ac5000.root, page == HubPage::Ac5000);
   reveal(widgets_.cells.root, page == HubPage::Cells);
   reveal(widgets_.temps.root, page == HubPage::Temps);
   reveal(widgets_.alerts.root, page == HubPage::Alerts);

@@ -22,6 +22,8 @@ const char* menuCaption(HubPage page) {
       return "Solar";
     case HubPage::EcoFlow:
       return "EF Delta 3";
+    case HubPage::Ac5000:
+      return "EF Stream";
     case HubPage::Cells:
       return "Cells";
     case HubPage::Temps:
@@ -58,6 +60,8 @@ const char* menuSymbol(HubPage page) {
       return LV_SYMBOL_CHARGE;
     case HubPage::EcoFlow:
       return LV_SYMBOL_POWER;
+    case HubPage::Ac5000:
+      return LV_SYMBOL_REFRESH;
     case HubPage::Cells:
       return LV_SYMBOL_BATTERY_3;
     case HubPage::Temps:

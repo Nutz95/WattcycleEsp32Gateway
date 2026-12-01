@@ -118,6 +118,8 @@ const char* hubPageTitle(HubPage page) {
       return "Solar";
     case HubPage::EcoFlow:
       return "EF Delta 3";
+    case HubPage::Ac5000:
+      return "EF Stream";
     case HubPage::Cells:
       return "Cells";
     case HubPage::Temps:
@@ -155,6 +157,8 @@ P4PageModel buildP4Page(HubPage page, const telemetry::ITelemetryStore& store) {
       break;
     case HubPage::EcoFlow:
       fillEcoFlow(model, store);
+      break;
+    case HubPage::Ac5000:
       break;
     case HubPage::Cells:
       fillCells(model, store);

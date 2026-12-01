@@ -89,6 +89,14 @@ void fillStations(P4PanelBoard& board, const telemetry::ITelemetryStore& store) 
   board.gateway.streamBatteryW = stream.batteryPowerW;
   std::snprintf(board.gateway.streamError, sizeof(board.gateway.streamError), "%s",
                 stream.lastError);
+  board.ac5000.linkUp = stream.linkFresh;
+  board.ac5000.valid = stream.linkFresh && stream.meterValid;
+  board.ac5000.soc = stream.socPercent;
+  board.ac5000.batteryW = stream.batteryPowerW;
+  board.ac5000.gridW = stream.gridPowerW;
+  board.ac5000.pvW = stream.pvPowerW;
+  board.ac5000.consumptionW = stream.consumptionW;
+  std::snprintf(board.ac5000.lastError, sizeof(board.ac5000.lastError), "%s", stream.lastError);
 }
 
 }  // namespace

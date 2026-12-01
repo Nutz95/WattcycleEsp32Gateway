@@ -2,6 +2,7 @@
 #ifndef P4_PANEL_BOARD_H
 #define P4_PANEL_BOARD_H
 
+#include "Display/P4Ac5000Fields.h"
 #include "Display/P4AlertsFields.h"
 #include "Display/P4CellsFields.h"
 #include "Display/P4EcoFields.h"
@@ -25,6 +26,7 @@ struct P4PanelBoard {
   P4WattcycleFields wattcycle;
   P4SolarFields solar;
   P4EcoFields eco;
+  P4Ac5000Fields ac5000;
   P4CellsFields cells;
   P4TempsFields temps;
   P4AlertsFields alerts;

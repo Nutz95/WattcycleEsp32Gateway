@@ -106,6 +106,8 @@ void P4DetailPages::mount(lv_obj_t* parent) {
   static const char* solarNames[] = {"Power", "Voltage", "Current", "Today Wh", "Today Ah", "Temp",
                                     "Link", "Security"};
   static const char* ecoNames[] = {"SOC", "Battery", "AC out", "DC out", "USB", "Link", "Security"};
+  static const char* streamNames[] = {"SOC", "Battery", "Grid", "PV", "Consumption", "AC-out plugs",
+                                      "Link", "Modbus err"};
   static const char* tempNames[] = {"MOS", "PCB", "Probe 1", "Probe 2"};
   static const char* alertNames[] = {"Protection", "Fault", "Note"};
   static const char* gateNames[] = {"Hub MAC", "BMS peer", "EF Delta 3", "Solar peer", "SM peer",
@@ -130,6 +132,8 @@ void P4DetailPages::mount(lv_obj_t* parent) {
   mountCommandButton(widgets_.solar.root, 242, 620, "Reset Ah", 0x02, this);
   makeScrollable(widgets_.solar.root);
   mountRows(widgets_.eco, parent, ecoNames, 7);
+  mountRows(widgets_.ac5000, parent, streamNames, 8);
+  makeScrollable(widgets_.ac5000.root);
   mountRows(widgets_.temps, parent, tempNames, 4);
   mountRows(widgets_.alerts, parent, alertNames, 3);
   static_assert(sizeof(gateNames) / sizeof(gateNames[0]) ==
