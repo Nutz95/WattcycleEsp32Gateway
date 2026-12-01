@@ -53,6 +53,8 @@ Write-Utf8NoBom (Join-Path $dataRoot "index.html") $html
 
 # CSS
 $css = (Minify-Css (Read-Utf8Text (Join-Path $webRoot "css\app.css"))) +
+  (Minify-Css (Read-Utf8Text (Join-Path $webRoot "css\flow.css"))) +
+  (Minify-Css (Read-Utf8Text (Join-Path $webRoot "css\camera.css"))) +
   (Minify-Css (Read-Utf8Text (Join-Path $webRoot "css\reports.css")))
 Write-Utf8NoBom (Join-Path $dataRoot "app.css") $css
 
@@ -82,6 +84,8 @@ $jsParts = @(
   "js\reports\subscriptionFeeProrata.js",
   "js\reports\subscriptionCompareRows.js",
   "js\reports\subscriptionCompareTable.js",
+  "js\reports\reportsCostMemo.js",
+  "js\reports\reportsMonthCache.js",
   "js\reports\reportsComparePanel.js",
   "js\reports\tariffValidateWindows.js",
   "js\reports\tariffValidateProviders.js",
@@ -103,6 +107,7 @@ $jsParts = @(
   "js\reports\tariffManualWindow.js",
   "js\reports\tariffManualForm.js",
   "js\reports\tariffEditor.js",
+  "js\reports\streamFeedSince.js",
   "js\reports\costing.js",
   "js\reports\barChart.js",
   "js\reports\pieChart.js",
@@ -112,6 +117,7 @@ $jsParts = @(
   "js\reports\reportsPlugCharts.js",
   "js\reports\reportsPlugTable.js",
   "js\reports\reportsFlowCharts.js",
+  "js\reports\reportsSolarCharts.js",
   "js\reports\reportsPeriodLoad.js",
   "js\reports\reportsPeriodPaint.js",
   "js\reports\reportsTariffActions.js",

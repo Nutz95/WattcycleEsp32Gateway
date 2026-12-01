@@ -1,0 +1,140 @@
+.system-flow-wrap {
+  overflow: hidden;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.6rem 0.75rem 0.5rem;
+  background: var(--card);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  max-width: 100%;
+  line-height: 0; /* kill inline-SVG descender gap under the graphic */
+}
+.system-flow {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  height: auto;
+  margin: 0 auto;
+  color: var(--muted);
+  display: block;
+  aspect-ratio: 360 / 358;
+}
+.system-flow.home-flow {
+  aspect-ratio: 360 / 490;
+  max-width: 520px;
+}
+.system-flow .flow-chip rect {
+  fill: rgba(0, 0, 0, 0.35);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+.system-flow .flow-chip.active rect {
+  stroke: rgba(62, 207, 142, 0.85);
+}
+.system-flow .flow-chip.stream-ac.active rect {
+  stroke: rgba(62, 207, 142, 0.95);
+}
+.system-flow .flow-chip.offline rect {
+  stroke: rgba(232, 93, 117, 0.7);
+}
+.system-flow .flow-chip-label {
+  fill: var(--ink);
+  font-size: 10px;
+}
+.system-flow .flow-chip.stream-ac .flow-chip-label {
+  fill: var(--accent);
+}
+.system-flow .flow-edge {
+  fill: none;
+  stroke: rgba(147, 164, 199, 0.35);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 6 10;
+  stroke-dashoffset: 0;
+}
+.system-flow .flow-edge-guide {
+  fill: none;
+  stroke: rgba(147, 164, 199, 0.2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 4 8;
+  pointer-events: none;
+}
+.system-flow .flow-edge.active {
+  /* Bureau style: keep muted spine; animation alone shows direction. */
+  stroke: rgba(147, 164, 199, 0.45);
+  animation: flow-dash 1.1s linear infinite;
+}
+.system-flow .flow-edge.reverse {
+  animation-direction: reverse;
+}
+@keyframes flow-dash {
+  to { stroke-dashoffset: -32; }
+}
+@media (min-width: 720px) {
+  .system-flow {
+    max-width: 480px;
+  }
+}
+.system-flow .flow-node rect {
+  fill: rgba(0, 0, 0, 0.35);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+.system-flow .flow-node-link {
+  cursor: pointer;
+}
+.system-flow .flow-node-link.link-up rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.system-flow .flow-node-link.link-down rect {
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+.system-flow .flow-node-link:focus-visible rect {
+  stroke-width: 3;
+}
+.system-flow .flow-node-title {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.system-flow .flow-node-sub {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.system-flow .flow-batt-neg {
+  fill: var(--danger);
+}
+.system-flow .flow-batt-pos {
+  fill: var(--accent);
+}
+.system-flow .flow-label {
+  fill: var(--ink);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.system-flow .flow-label-balance {
+  font-size: 9px;
+  fill: var(--muted);
+}
+.system-flow .flow-label-balance.flow-balance-pos {
+  fill: rgba(62, 207, 142, 0.95);
+}
+.system-flow .flow-label-balance.flow-balance-neg {
+  fill: rgba(251, 113, 133, 0.95);
+}
+.system-flow .flow-label-self {
+  font-size: 9px;
+  fill: #e6c07b;
+}
+.system-flow .flow-port.inactive rect {
+  stroke: rgba(147, 164, 199, 0.25);
+}
+.system-flow .flow-port.inactive .flow-node-title,
+.system-flow .flow-port.inactive .flow-node-sub {
+  fill: rgba(147, 164, 199, 0.55);
+}
+.system-flow .flow-port.active rect {
+  stroke: rgba(232, 238, 252, 0.55);
+}
