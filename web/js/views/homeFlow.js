@@ -1,5 +1,6 @@
 (function (global) {
-  const FLOW_EPS_W = 3;
+  const FLOW_EPS_W = 0.5;
+  const SVG_NS = "http:" + "//www.w3.org/2000/svg";
   const feeds = global.WattcyclePlugFeeds;
 
   function fmtW(value) {
@@ -9,16 +10,31 @@
     return Math.round(Number(value)) + " W";
   }
 
+  function fmtSigned(prefix, value, valid) {
+    if (!valid) return prefix + " -- W";
+    const n = Math.round(Number(value));
+    return prefix + " " + (n >= 0 ? "+" : "") + n + " W";
+  }
+
   function setText(id, text) {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
   }
 
-  function setEdge(id, active) {
+  function setEdge(id, active, reverse) {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.toggle("active", !!active);
+    const fwd = el.getAttribute("data-path-fwd");
+    const rev = el.getAttribute("data-path-rev");
+    if (fwd && rev) {
+      el.setAttribute("d", reverse ? rev : fwd);
+      el.classList.remove("reverse");
+    } else {
+      el.classList.toggle("reverse", !!reverse);
+    }
     el.setAttribute("marker-end", "url(#homeFlowArrow)");
+    el.removeAttribute("marker-start");
   }
 
   function setLinkNode(id, up) {
@@ -38,29 +54,46 @@
     return total;
   }
 
-  function paintPlugList(authorized) {
-    const host = document.getElementById("homePlugList");
+  function paintChips(hostId, plugs, chipWidth) {
+    const host = document.getElementById(hostId);
     if (!host) return;
-    host.replaceChildren();
-    if (!authorized || authorized.length === 0) {
-      const empty = document.createElement("article");
-      empty.innerHTML = "<span>Plugs</span><strong>none authorized</strong>";
-      host.appendChild(empty);
-      return;
-    }
-    authorized.forEach(function (plug) {
-      const row = document.createElement("article");
-      const feed = feeds.isStreamAc(plug) ? "Stream AC" : "Grid";
-      const name = (plug.name || plug.id || "plug") + " · " + feed;
-      const power = !plug.online ? "offline" : Math.round(Number(plug.watts) || 0) + " W";
-      row.innerHTML = "<span></span><strong></strong>";
-      row.querySelector("span").textContent = name;
-      row.querySelector("strong").textContent = power;
-      host.appendChild(row);
+    while (host.firstChild) host.removeChild(host.firstChild);
+    (plugs || []).slice(0, 4).forEach(function (plug, index) {
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("transform", "translate(0," + index * 40 + ")");
+      g.setAttribute("class", "flow-chip" + (feeds.isStreamAc(plug) ? " stream-ac" : ""));
+      const rect = document.createElementNS(SVG_NS, "rect");
+      rect.setAttribute("width", String(chipWidth));
+      rect.setAttribute("height", "34");
+      rect.setAttribute("rx", "7");
+      const label = document.createElementNS(SVG_NS, "text");
+      label.setAttribute("x", String(chipWidth / 2));
+      label.setAttribute("y", "21");
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("class", "flow-chip-label");
+      const name = plug.name || plug.id || "plug";
+      const power = !plug.online ? "off" : Math.round(Number(plug.watts) || 0) + " W";
+      label.textContent = name + " · " + power;
+      if (!plug.online) g.classList.add("offline");
+      else if (Math.abs(Number(plug.watts) || 0) > FLOW_EPS_W) g.classList.add("active");
+      g.appendChild(rect);
+      g.appendChild(label);
+      host.appendChild(g);
     });
   }
 
-  function paintHome(data, plugs) {
+  function splitPlugs(authorized) {
+    const stream = [];
+    const grid = [];
+    (authorized || []).forEach(function (plug) {
+      if (!plug) return;
+      if (feeds.isStreamAc(plug)) stream.push(plug);
+      else grid.push(plug);
+    });
+    return { stream: stream, grid: grid };
+  }
+
+  function deriveHomeModel(data, plugs) {
     const sm = (data && data.smartMeter) || {};
     const ac = (data && data.ac5000) || {};
     const gw = (data && data.gateway) || {};
@@ -72,47 +105,113 @@
     const acLive = !!ac.linkFresh || !!gw.ac5000Link;
     const acValid = acLive && !!ac.meterValid;
     const ac5000W = acValid ? Number(ac.batteryPowerW) || 0 : 0;
-    const otherW = gridValid ? gridW - gridPlugsW - ac5000W : NaN;
-
-    const summary = document.getElementById("homeFlowSummary");
-    if (summary) {
-      const parts = [];
-      if (link) parts.push("Smart Meter live");
-      if ((plugs.authorized || []).length) parts.push((plugs.authorized || []).length + " plugs");
-      parts.push(acValid ? "EF Stream live" : "EF Stream offline");
-      summary.textContent = parts.join(" · ");
+    const streamGridW = acValid ? Number(ac.gridPowerW) || 0 : 0;
+    const streamSoc = acValid ? Number(ac.socPercent) : NaN;
+    const otherRaw = gridValid ? gridW - gridPlugsW : NaN;
+    const otherW = Number.isFinite(otherRaw) ? Math.max(0, otherRaw) : NaN;
+    let streamInjecting = false;
+    if (acValid && Math.abs(streamGridW) > FLOW_EPS_W) {
+      streamInjecting = streamGridW < 0;
+    } else if (acValid && ac5000W < 0) {
+      streamInjecting = -ac5000W - streamPlugsW > FLOW_EPS_W;
     }
+    return {
+      link: link,
+      sm: sm,
+      gridValid: gridValid,
+      gridW: gridW,
+      gridPlugsW: gridPlugsW,
+      streamPlugsW: streamPlugsW,
+      acLive: acLive,
+      acValid: acValid,
+      ac5000W: ac5000W,
+      streamGridW: streamGridW,
+      streamSoc: streamSoc,
+      otherRaw: otherRaw,
+      otherW: otherW,
+      streamInjecting: streamInjecting,
+      groups: splitPlugs(plugs.authorized),
+    };
+  }
 
-    setText("homeLblGridW", fmtW(gridValid ? gridW : null));
-    setLinkNode("homeNodeGrid", link && !!sm.bleConnected);
-    setEdge("homeEdgeGridPlugs", Math.abs(gridPlugsW) > FLOW_EPS_W);
-    setText("homeLblPlugsW", fmtW(gridPlugsW));
-    setLinkNode("homeNodePlugs", (plugs.authorized || []).some(function (p) {
-      return p && p.online && !feeds.isStreamAc(p);
-    }));
+  function paintHomeSummary(model) {
+    const summary = document.getElementById("homeFlowSummary");
+    if (!summary) return;
+    const parts = [];
+    if (model.link) parts.push("Smart Meter live");
+    parts.push(model.acValid ? "EF Stream live" : "EF Stream offline");
+    if (model.streamInjecting) parts.push("injecting to grid");
+    if (model.streamPlugsW > FLOW_EPS_W) {
+      parts.push("AC out " + Math.round(model.streamPlugsW) + " W");
+    }
+    summary.textContent = parts.join(" · ");
+  }
 
-    const acLabel = acValid
-      ? ac5000W
-      : streamPlugsW > FLOW_EPS_W
-        ? streamPlugsW
-        : null;
-    setText("homeLblAc5000W", fmtW(acLabel));
-    setLinkNode("homeNodeAc5000", acLive || streamPlugsW > FLOW_EPS_W);
+  function paintHomeGridLane(model) {
+    const gridPlugsActive =
+      Math.abs(model.gridPlugsW) > FLOW_EPS_W || model.groups.grid.length > 0;
+    setText("homeLblGridW", fmtW(model.gridValid ? model.gridW : null));
+    setLinkNode("homeNodeGrid", model.link && !!model.sm.bleConnected);
+    setEdge("homeEdgeGridPlugs", gridPlugsActive, false);
+    setText("homeLblPlugsW", fmtW(model.gridPlugsW));
+    setLinkNode(
+      "homeNodePlugs",
+      model.groups.grid.some(function (p) {
+        return p && p.online;
+      })
+    );
+    setEdge("homeEdgePlugsChips", model.groups.grid.length > 0, false);
+    paintChips("homeGridPlugChips", model.groups.grid, 100);
+  }
+
+  function paintHomeStreamLane(model) {
+    const streamActive = model.streamPlugsW > FLOW_EPS_W;
+    setText(
+      "homeLblStreamSoc",
+      Number.isFinite(model.streamSoc) ? Math.round(model.streamSoc) + "%" : "--%"
+    );
+    setText("homeLblAc5000W", fmtSigned("batt", model.ac5000W, model.acValid));
+    setText("homeLblStreamGridW", fmtSigned("grid", model.streamGridW, model.acValid));
+    setText("homeLblStreamPlugsW", "AC " + Math.round(model.streamPlugsW) + " W");
+    setLinkNode("homeNodeAc5000", model.acLive || streamActive);
     setEdge(
       "homeEdgeGridAc",
-      (acValid && Math.abs(ac5000W) > FLOW_EPS_W) || streamPlugsW > FLOW_EPS_W
+      (model.acValid &&
+        (Math.abs(model.ac5000W) > FLOW_EPS_W || Math.abs(model.streamGridW) > FLOW_EPS_W)) ||
+        streamActive,
+      model.streamInjecting
     );
+    setEdge("homeEdgeStreamPlugs", model.groups.stream.length > 0, false);
+    paintChips("homeStreamPlugChips", model.groups.stream, 116);
+  }
 
-    setText("homeLblOtherW", fmtW(Number.isFinite(otherW) ? otherW : null));
-    setEdge("homeEdgeGridOther", Number.isFinite(otherW) && Math.abs(otherW) > FLOW_EPS_W);
-
-    const bal = document.getElementById("homeLblBalance");
-    if (bal) {
-      bal.textContent = Number.isFinite(otherW)
-        ? "Other = grid − grid plugs − Stream W · AC plugs " + Math.round(streamPlugsW) + " W"
-        : "";
+  function paintHomeOther(model) {
+    setText("homeLblOtherW", fmtW(Number.isFinite(model.otherW) ? model.otherW : null));
+    setEdge("homeEdgeGridOther", Number.isFinite(model.otherW) && model.otherW > FLOW_EPS_W, false);
+    const hint = document.getElementById("homeFlowHint");
+    if (!hint) return;
+    if (!Number.isFinite(model.otherRaw)) {
+      hint.textContent =
+        "Other = unmetered import load (SM − grid plugs, floored at 0). Export shows on Grid.";
+    } else if (model.otherRaw < 0) {
+      hint.textContent =
+        "Other floored at 0 W (SM − plugs = " +
+        Math.round(model.otherRaw) +
+        " W). Net export is on Grid; Stream batt/grid show injection.";
+    } else {
+      hint.textContent =
+        "Other = unmetered import " +
+        Math.round(model.otherW) +
+        " W (SM − grid plugs). Stream batt/grid/AC are separate.";
     }
-    paintPlugList(plugs.authorized);
+  }
+
+  function paintHome(data, plugs) {
+    const model = deriveHomeModel(data, plugs);
+    paintHomeSummary(model);
+    paintHomeGridLane(model);
+    paintHomeStreamLane(model);
+    paintHomeOther(model);
   }
 
   function renderHome(data) {

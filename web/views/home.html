@@ -6,51 +6,66 @@
     <p class="tagline" id="homeFlowSummary">House power flow — waiting for Smart Meter / plugs…</p>
   </header>
   <div class="system-flow-wrap">
-    <svg class="system-flow" viewBox="0 0 360 300" role="group" aria-labelledby="homeFlowTitle"
+    <svg class="system-flow home-flow" viewBox="0 0 360 490" role="group" aria-labelledby="homeFlowTitle"
          aria-describedby="homeFlowDesc" preserveAspectRatio="xMidYMin meet">
       <title id="homeFlowTitle">House power flow</title>
-      <desc id="homeFlowDesc">Smart Meter grid, Shelly plugs, EF Stream, and residual Other</desc>
+      <desc id="homeFlowDesc">Smart Meter grid, grid plugs, EF Stream with AC-out plugs, and residual Other</desc>
       <defs>
         <marker id="homeFlowArrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
           <path d="M0,0 L8,4 L0,8 Z" fill="currentColor" />
         </marker>
       </defs>
 
-      <path id="homeEdgeGridPlugs" class="flow-edge" d="M 100 72 L 70 120" marker-end="url(#homeFlowArrow)" />
-      <path id="homeEdgeGridAc" class="flow-edge" d="M 180 72 V 120" marker-end="url(#homeFlowArrow)" />
-      <path id="homeEdgeGridOther" class="flow-edge" d="M 260 72 L 290 120" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgeGridPlugs" class="flow-edge"
+            data-path-fwd="M 120 70 L 58 108" data-path-rev="M 58 108 L 120 70"
+            d="M 120 70 L 58 108" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgeGridAc" class="flow-edge flow-edge-bidir"
+            data-path-fwd="M 180 70 V 108" data-path-rev="M 180 108 V 70"
+            d="M 180 70 V 108" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgeGridOther" class="flow-edge"
+            data-path-fwd="M 240 70 L 302 108" data-path-rev="M 302 108 L 240 70"
+            d="M 240 70 L 302 108" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgePlugsChips" class="flow-edge"
+            data-path-fwd="M 58 196 V 248" data-path-rev="M 58 248 V 196"
+            d="M 58 196 V 248" marker-end="url(#homeFlowArrow)" />
+      <path id="homeEdgeStreamPlugs" class="flow-edge"
+            data-path-fwd="M 180 234 V 248" data-path-rev="M 180 248 V 234"
+            d="M 180 234 V 248" marker-end="url(#homeFlowArrow)" />
 
       <g id="homeNodeGrid" class="flow-node flow-node-hub flow-node-link link-down" data-goto="smartmeter"
          role="button" tabindex="0" aria-label="Open Smart Meter" transform="translate(108,8)">
-        <rect width="144" height="64" rx="10" />
-        <text x="72" y="22" text-anchor="middle" class="flow-node-title">Grid</text>
-        <text x="72" y="40" text-anchor="middle" class="flow-node-sub">Smart Meter</text>
-        <text x="72" y="56" text-anchor="middle" class="flow-node-sub" id="homeLblGridW">-- W</text>
+        <rect width="144" height="62" rx="10" />
+        <text x="72" y="20" text-anchor="middle" class="flow-node-title">Grid</text>
+        <text x="72" y="36" text-anchor="middle" class="flow-node-sub">Smart Meter</text>
+        <text x="72" y="52" text-anchor="middle" class="flow-node-sub" id="homeLblGridW">-- W</text>
       </g>
 
       <g id="homeNodePlugs" class="flow-node flow-node-link link-down" data-goto="plugs"
-         role="button" tabindex="0" aria-label="Open Plugs" transform="translate(16,128)">
-        <rect width="108" height="56" rx="8" />
-        <text x="54" y="22" text-anchor="middle" class="flow-node-title">Plugs</text>
-        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblPlugsW">-- W</text>
+         role="button" tabindex="0" aria-label="Open grid plugs" transform="translate(8,112)">
+        <rect width="100" height="84" rx="8" />
+        <text x="50" y="24" text-anchor="middle" class="flow-node-title">Grid plugs</text>
+        <text x="50" y="52" text-anchor="middle" class="flow-node-sub" id="homeLblPlugsW">-- W</text>
       </g>
 
       <g id="homeNodeAc5000" class="flow-node flow-node-link link-down" data-goto="ac5000"
-         role="button" tabindex="0" aria-label="Open EF Stream" transform="translate(126,128)">
-        <rect width="108" height="56" rx="8" />
-        <text x="54" y="22" text-anchor="middle" class="flow-node-title">EF Stream</text>
-        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblAc5000W">-- W</text>
+         role="button" tabindex="0" aria-label="Open EF Stream" transform="translate(122,108)">
+        <rect width="116" height="126" rx="8" />
+        <text x="58" y="18" text-anchor="middle" class="flow-node-title">EF Stream</text>
+        <text x="58" y="36" text-anchor="middle" class="flow-node-sub" id="homeLblStreamSoc">--%</text>
+        <text x="58" y="54" text-anchor="middle" class="flow-node-sub" id="homeLblAc5000W">batt -- W</text>
+        <text x="58" y="72" text-anchor="middle" class="flow-node-sub" id="homeLblStreamGridW">grid -- W</text>
+        <text x="58" y="90" text-anchor="middle" class="flow-node-sub" id="homeLblStreamPlugsW">AC -- W</text>
       </g>
 
-      <g id="homeNodeOther" class="flow-node" transform="translate(236,128)">
-        <rect width="108" height="56" rx="8" />
-        <text x="54" y="22" text-anchor="middle" class="flow-node-title">Other</text>
-        <text x="54" y="42" text-anchor="middle" class="flow-node-sub" id="homeLblOtherW">-- W</text>
+      <g id="homeNodeOther" class="flow-node" transform="translate(252,112)">
+        <rect width="100" height="84" rx="8" />
+        <text x="50" y="24" text-anchor="middle" class="flow-node-title">Other</text>
+        <text x="50" y="52" text-anchor="middle" class="flow-node-sub" id="homeLblOtherW">-- W</text>
       </g>
 
-      <text class="flow-label" x="180" y="210" text-anchor="middle" id="homeLblBalance"></text>
+      <g id="homeGridPlugChips" transform="translate(8, 252)"></g>
+      <g id="homeStreamPlugChips" transform="translate(122, 252)"></g>
     </svg>
   </div>
-  <div class="metrics" id="homePlugList"></div>
-  <p class="hint">Other = Smart Meter grid − grid plugs − EF Stream battery W. Plugs on Stream AC out are listed but not subtracted as grid loads.</p>
+  <p class="hint" id="homeFlowHint">Other = unmetered import load (SM grid − grid plugs, floored at 0). Export shows on Grid; Stream batt/grid/AC are separate.</p>
 </section>
