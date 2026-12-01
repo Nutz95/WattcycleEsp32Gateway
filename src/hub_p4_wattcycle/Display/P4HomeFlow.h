@@ -6,7 +6,7 @@
 
 namespace wattcycle::display {
 
-/// House energy overview: Smart Meter grid, plugs, AC5000 battery W, and residual Other.
+/// House energy overview: Smart Meter grid, plugs, EF Stream, and residual Other.
 struct P4HomeFlow {
   bool gridValid = false;
   bool gridLink = false;
@@ -14,6 +14,8 @@ struct P4HomeFlow {
   bool plugsActive = false;
   int plugsW = 0;
   int streamPlugsW = 0;
+  /// Non-stream (grid) plug count — Stream-only setups must not light Grid plugs.
+  uint8_t gridPlugCount = 0;
   uint8_t plugCount = 0;
   char plugNames[shelly::kMaxShellyPlugs][shelly::kShellyNameCapacity] = {};
   int plugWatts[shelly::kMaxShellyPlugs] = {};
@@ -23,6 +25,12 @@ struct P4HomeFlow {
   bool ac5000Valid = false;
   bool ac5000Active = false;
   int ac5000W = 0;
+  int ac5000Soc = 0;
+  /// STREAM Modbus grid port W (+ import / − export).
+  int streamGridW = 0;
+  bool streamGridValid = false;
+  /// True when Stream is exporting toward the house/grid (arrow Grid ← Stream).
+  bool streamInjecting = false;
   bool otherActive = false;
   int otherW = 0;
 };
