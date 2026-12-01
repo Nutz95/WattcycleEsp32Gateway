@@ -2,6 +2,7 @@
 
 #include "P4C6Update.h"
 #include "P4HostedNow.h"
+#include "P4SolarDayEnrich.h"
 
 #include "Config/TimingConstants.h"
 #include "Display/P4LiveBoard.h"
@@ -16,7 +17,6 @@
 #include <esp_wifi.h>
 
 #include <cstdio>
-#include <ctime>
 #include <cstring>
 
 namespace wattcycle::panel {
@@ -183,23 +183,7 @@ bool P4StaRadio::enrichSolarDay() {
   if (solarDayTracker_ == nullptr || store_ == nullptr) {
     return false;
   }
-  if (!(*store_).status().ntpSynced) {
-    return false;
-  }
-  auto solar = (*store_).solar();
-  if (!solar.meterValid) {
-    return false;
-  }
-  const auto sample =
-      solarDayTracker_->onSample(std::time(nullptr), solar.energyWh, solar.capacityAh);
-  if (solar.energyWhToday == sample.energyWhToday &&
-      solar.capacityAhToday == sample.capacityAhToday) {
-    return false;
-  }
-  solar.energyWhToday = sample.energyWhToday;
-  solar.capacityAhToday = sample.capacityAhToday;
-  (*store_).updateSolar(solar);
-  return true;
+  return enrichSolarDayOnStore(*store_, *solarDayTracker_);
 }
 
 bool P4StaRadio::applyPending() {

@@ -114,6 +114,8 @@ Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyConfigStore.
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyConfigStore.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4SolarDayStore.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4SolarDayStore.h") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4SolarDayEnrich.cpp") (Join-Path $Stage "src")
+Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4SolarDayEnrich.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellySmokeConfigStore.cpp") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellySmokeConfigStore.h") (Join-Path $Stage "src")
 Copy-IfChanged (Join-Path $Repo "src\hub_p4_wattcycle\panel\P4ShellyUdp.cpp") (Join-Path $Stage "src")

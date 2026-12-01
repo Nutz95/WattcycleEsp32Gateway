@@ -30,18 +30,19 @@ void test_same_day_delta() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.09f, second.capacityAhToday);
 }
 
-void test_utc_rollover_resets_today() {
+void test_utc_rollover_uses_last_seen() {
   wattcycle::solar::NullSolarDayPersist persist;
   wattcycle::solar::SolarDayTracker tracker(&persist);
   tracker.begin();
   tracker.onSample(kDayANoon, 10.0f, 0.20f);
   tracker.onSample(kDayANoon + 3600, 15.0f, 0.40f);
+  // First sample of the next day keeps yesterday's last-seen as baseline.
   auto nextDay = tracker.onSample(kDayBNoon, 15.2f, 0.41f);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, nextDay.energyWhToday);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, nextDay.capacityAhToday);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.2f, nextDay.energyWhToday);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.01f, nextDay.capacityAhToday);
   auto later = tracker.onSample(kDayBNoon + 1800, 16.0f, 0.45f);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.8f, later.energyWhToday);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.04f, later.capacityAhToday);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, later.energyWhToday);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.05f, later.capacityAhToday);
 }
 
 void test_counter_drop_rebaselines() {
@@ -58,7 +59,7 @@ void test_counter_drop_rebaselines() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.02f, grew.capacityAhToday);
 }
 
-void test_persist_reload() {
+void test_persist_reload_same_day() {
   wattcycle::solar::MemorySolarDayPersist persist;
   {
     wattcycle::solar::SolarDayTracker tracker(&persist);
@@ -72,24 +73,30 @@ void test_persist_reload() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 2.0f, sample.energyWhToday);
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.10f, sample.capacityAhToday);
   TEST_ASSERT_TRUE(persist.saves() >= 1u);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 12.0f, persist.lastWh());
 }
 
-void test_gap_across_midnight() {
-  wattcycle::solar::NullSolarDayPersist persist;
-  wattcycle::solar::SolarDayTracker tracker(&persist);
-  tracker.begin();
-  tracker.onSample(kDayANoon, 8.0f, 0.10f);
-  auto firstAfterGap = tracker.onSample(kDayBNoon + 7200, 9.5f, 0.18f);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, firstAfterGap.energyWhToday);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, firstAfterGap.capacityAhToday);
+void test_persist_reload_after_midnight_uses_last() {
+  wattcycle::solar::MemorySolarDayPersist persist;
+  {
+    wattcycle::solar::SolarDayTracker tracker(&persist);
+    tracker.begin();
+    tracker.onSample(kDayANoon, 8.0f, 0.10f);
+    tracker.onSample(kDayANoon + 3600, 9.5f, 0.18f);
+  }
+  wattcycle::solar::SolarDayTracker restored(&persist);
+  restored.begin();
+  auto firstAfterGap = restored.onSample(kDayBNoon + 7200, 10.0f, 0.20f);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, firstAfterGap.energyWhToday);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.02f, firstAfterGap.capacityAhToday);
 }
 
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_same_day_delta);
-  RUN_TEST(test_utc_rollover_resets_today);
+  RUN_TEST(test_utc_rollover_uses_last_seen);
   RUN_TEST(test_counter_drop_rebaselines);
-  RUN_TEST(test_persist_reload);
-  RUN_TEST(test_gap_across_midnight);
+  RUN_TEST(test_persist_reload_same_day);
+  RUN_TEST(test_persist_reload_after_midnight_uses_last);
   return UNITY_END();
 }

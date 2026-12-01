@@ -2,6 +2,7 @@
 
 #include "Shelly/ShellyPlugLimits.h"
 #include "Shelly/ShellyPlugReading.h"
+#include "Time/GmTimeUtc.h"
 
 #include <SD_MMC.h>
 
@@ -20,12 +21,12 @@ bool ensureDir(const char* path) {
 }
 
 bool dayPathFromEpoch(std::time_t epochUtc, char* out, size_t capacity) {
-  const std::tm* utc = std::gmtime(&epochUtc);
-  if (utc == nullptr || out == nullptr || capacity < 40) {
+  std::tm utc = {};
+  if (!wattcycle::time_sync::gmTimeUtc(epochUtc, utc) || out == nullptr || capacity < 40) {
     return false;
   }
-  std::snprintf(out, capacity, "/history/plugs/%04d-%02d-%02d.csv", utc->tm_year + 1900,
-                utc->tm_mon + 1, utc->tm_mday);
+  std::snprintf(out, capacity, "/history/plugs/%04d-%02d-%02d.csv", utc.tm_year + 1900,
+                utc.tm_mon + 1, utc.tm_mday);
   return true;
 }
 

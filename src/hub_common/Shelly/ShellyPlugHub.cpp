@@ -4,6 +4,7 @@
 #include "Shelly/ShellyDisplayName.h"
 #include "Shelly/ShellyNotifyParser.h"
 #include "Shelly/ShellyPlugId.h"
+#include "Time/GmTimeUtc.h"
 #include "Util/SafeCopy.h"
 
 #include <ctime>
@@ -77,12 +78,12 @@ uint32_t ShellyPlugHub::dayKey(std::time_t epochUtc) const {
   if (epochUtc <= 0) {
     return 0;
   }
-  const std::tm* utc = std::gmtime(&epochUtc);
-  if (utc == nullptr) {
+  std::tm utc = {};
+  if (!time_sync::gmTimeUtc(epochUtc, utc)) {
     return 0;
   }
-  return static_cast<uint32_t>((utc->tm_year + 1900) * 10000 + (utc->tm_mon + 1) * 100 +
-                               utc->tm_mday);
+  return static_cast<uint32_t>((utc.tm_year + 1900) * 10000 + (utc.tm_mon + 1) * 100 +
+                               utc.tm_mday);
 }
 
 void ShellyPlugHub::rollDayIfNeeded(std::time_t epochUtc) {

@@ -8,10 +8,13 @@
 
 namespace wattcycle::panel {
 
-bool P4SolarDayStore::load(uint32_t& dayYyyymmdd, float& baselineWh, float& baselineAh) {
+bool P4SolarDayStore::load(uint32_t& dayYyyymmdd, float& baselineWh, float& baselineAh,
+                           float& lastWh, float& lastAh) {
   dayYyyymmdd = 0;
   baselineWh = 0.0f;
   baselineAh = 0.0f;
+  lastWh = 0.0f;
+  lastAh = 0.0f;
   if (SD_MMC.cardType() == CARD_NONE) {
     return false;
   }
@@ -24,6 +27,8 @@ bool P4SolarDayStore::load(uint32_t& dayYyyymmdd, float& baselineWh, float& base
   bool haveDay = false;
   bool haveWh = false;
   bool haveAh = false;
+  bool haveLastWh = false;
+  bool haveLastAh = false;
   while (file.available()) {
     const int next = file.read();
     if (next < 0) {
@@ -53,6 +58,16 @@ bool P4SolarDayStore::load(uint32_t& dayYyyymmdd, float& baselineWh, float& base
       if (std::strncmp(line, "ah=", 3) == 0) {
         baselineAh = static_cast<float>(std::strtod(line + 3, nullptr));
         haveAh = true;
+        continue;
+      }
+      if (std::strncmp(line, "lastWh=", 7) == 0) {
+        lastWh = static_cast<float>(std::strtod(line + 7, nullptr));
+        haveLastWh = true;
+        continue;
+      }
+      if (std::strncmp(line, "lastAh=", 7) == 0) {
+        lastAh = static_cast<float>(std::strtod(line + 7, nullptr));
+        haveLastAh = true;
       }
       continue;
     }
@@ -61,14 +76,30 @@ bool P4SolarDayStore::load(uint32_t& dayYyyymmdd, float& baselineWh, float& base
     }
   }
   file.close();
-  return haveDay && haveWh && haveAh && dayYyyymmdd != 0;
+  if (!(haveDay && haveWh && haveAh && dayYyyymmdd != 0)) {
+    return false;
+  }
+  // Legacy /solar.day without last* → treat baseline as last-seen.
+  if (!haveLastWh) {
+    lastWh = baselineWh;
+  }
+  if (!haveLastAh) {
+    lastAh = baselineAh;
+  }
+  return true;
 }
 
-bool P4SolarDayStore::save(uint32_t dayYyyymmdd, float baselineWh, float baselineAh) {
+bool P4SolarDayStore::save(uint32_t dayYyyymmdd, float baselineWh, float baselineAh, float lastWh,
+                           float lastAh) {
   if (SD_MMC.cardType() == CARD_NONE || dayYyyymmdd == 0) {
     return false;
   }
-  File file = SD_MMC.open("/solar.day", "w");
+  // Atomic replace: write temp, then rename over the live file so a power cut
+  // mid-write cannot leave a truncated /solar.day.
+  constexpr const char* kPath = "/solar.day";
+  constexpr const char* kTempPath = "/solar.day.tmp";
+  SD_MMC.remove(kTempPath);
+  File file = SD_MMC.open(kTempPath, "w");
   if (!file) {
     return false;
   }
@@ -82,8 +113,14 @@ bool P4SolarDayStore::save(uint32_t dayYyyymmdd, float baselineWh, float baselin
   file.println(baselineWh, 3);
   file.print("ah=");
   file.println(baselineAh, 3);
+  file.print("lastWh=");
+  file.println(lastWh, 3);
+  file.print("lastAh=");
+  file.println(lastAh, 3);
+  file.flush();
   file.close();
-  return true;
+  SD_MMC.remove(kPath);
+  return SD_MMC.rename(kTempPath, kPath);
 }
 
 }  // namespace wattcycle::panel
