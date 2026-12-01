@@ -25,6 +25,7 @@
   </div>
   <div class="subtabs" role="tablist" aria-label="Reports panels">
     <button type="button" class="subtab active" data-reports-tab="flow">Energy flow</button>
+    <button type="button" class="subtab" data-reports-tab="solar">Solar</button>
     <button type="button" class="subtab" data-reports-tab="plugs">Plugs</button>
     <button type="button" class="subtab" data-reports-tab="compare">Comparatif</button>
     <button type="button" class="subtab" data-reports-tab="tariffs">Tariffs</button>
@@ -49,6 +50,23 @@
       <figure>
         <figcaption>Eco cost by tariff band</figcaption>
         <canvas id="chartRepFlowPie" width="420" height="180"></canvas>
+      </figure>
+    </div>
+  </div>
+
+  <div class="reports-panel" data-reports-panel="solar" hidden>
+    <div class="metrics">
+      <article><span>Solar capacity</span><strong id="repSolarAhTotal">—</strong></article>
+    </div>
+    <p class="hint" id="repSolarAhHint">XT369P Ah is preferred over Wh when panel voltage swings.</p>
+    <div class="charts">
+      <figure>
+        <figcaption>Solar capacity (Ah)</figcaption>
+        <canvas id="chartRepSolarBars" width="860" height="180"></canvas>
+      </figure>
+      <figure hidden>
+        <figcaption>Solar capacity — selected day</figcaption>
+        <canvas id="chartRepSolarDayAh" width="860" height="180"></canvas>
       </figure>
     </div>
   </div>

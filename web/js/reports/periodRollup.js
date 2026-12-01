@@ -110,6 +110,7 @@
       packInWh: 0,
       packOutWh: 0,
       solarWh: 0,
+      solarAh: 0,
       ecoAcInWh: 0,
       ecoAcOutWh: 0,
       socMin: NaN,
@@ -121,6 +122,7 @@
       roll.packInWh += day.packInWh || 0;
       roll.packOutWh += day.packOutWh || 0;
       roll.solarWh += day.solarWh || 0;
+      roll.solarAh += day.solarAh || 0;
       roll.ecoAcInWh += day.ecoAcInWh || 0;
       roll.ecoAcOutWh += day.ecoAcOutWh || 0;
       if (Number.isFinite(day.socMin)) {
