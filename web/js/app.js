@@ -84,7 +84,8 @@
       const solarHistory = push.pushSolar(data);
       const ecoflowHistory = push.pushEcoflow(data);
       const smartHistory = push.pushSmartMeter(data);
-      push.paintViews(data, packHistory, solarHistory, ecoflowHistory, smartHistory);
+      const ac5000History = push.pushAc5000 ? push.pushAc5000(data) : [];
+      push.paintViews(data, packHistory, solarHistory, ecoflowHistory, smartHistory, ac5000History);
     } catch (error) {
       const summary = document.getElementById("summary");
       if (summary) {

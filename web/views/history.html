@@ -22,7 +22,8 @@
   <div class="subtabs" role="tablist" aria-label="History source">
     <button type="button" class="subtab active" data-history-tab="pack">Wattcycle pack</button>
     <button type="button" class="subtab" data-history-tab="solar">XT369P wattmeter</button>
-    <button type="button" class="subtab" data-history-tab="ecoflow">EcoFlow</button>
+    <button type="button" class="subtab" data-history-tab="ecoflow">EF Delta 3</button>
+    <button type="button" class="subtab" data-history-tab="ac5000">EF Stream</button>
     <button type="button" class="subtab" data-history-tab="smartmeter">Smart Meter</button>
     <button type="button" class="subtab" data-history-tab="plugs">Plugs</button>
   </div>
@@ -87,8 +88,8 @@
 
   <div class="history-panel" data-history-panel="ecoflow" hidden>
     <div class="charts-toolbar">
-      <p class="hint">EcoFlow SoC and port power (AC in/out, DC, USB).</p>
-      <button type="button" id="clearEcoflowHistoryBtn" class="ghost-btn">Clear EcoFlow history</button>
+      <p class="hint">EF Delta 3 SoC and port power (AC in/out, DC, USB).</p>
+      <button type="button" id="clearEcoflowHistoryBtn" class="ghost-btn">Clear EF Delta 3 history</button>
     </div>
     <div class="charts">
       <figure>
@@ -110,6 +111,35 @@
       <figure>
         <figcaption>USB output</figcaption>
         <canvas id="chartHistEcoUsbOut" width="860" height="120"></canvas>
+      </figure>
+    </div>
+  </div>
+
+  <div class="history-panel" data-history-panel="ac5000" hidden>
+    <div class="charts-toolbar">
+      <p class="hint">EF Stream (AC5000) Modbus — browser localStorage for now (not on SD CSV yet).</p>
+      <button type="button" id="clearAc5000HistoryBtn" class="ghost-btn">Clear EF Stream history</button>
+    </div>
+    <div class="charts">
+      <figure>
+        <figcaption>Battery power</figcaption>
+        <canvas id="chartHistAcBatt" width="860" height="120"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Grid port (STREAM)</figcaption>
+        <canvas id="chartHistAcGrid" width="860" height="120"></canvas>
+      </figure>
+      <figure>
+        <figcaption>PV</figcaption>
+        <canvas id="chartHistAcPv" width="860" height="120"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Consumption</figcaption>
+        <canvas id="chartHistAcLoad" width="860" height="120"></canvas>
+      </figure>
+      <figure>
+        <figcaption>State of charge</figcaption>
+        <canvas id="chartHistAcSoc" width="860" height="120"></canvas>
       </figure>
     </div>
   </div>

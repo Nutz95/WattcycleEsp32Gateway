@@ -66,7 +66,27 @@
     return global.WattcycleSmartMeterHistory.all();
   }
 
-  function paintViews(data, packHistory, solarHistory, ecoflowHistory, smartHistory) {
+  function pushAc5000(data) {
+    if (!global.WattcycleAc5000History) {
+      return [];
+    }
+    const ac = data.ac5000 || {};
+    const gw = data.gateway || {};
+    const live = !!ac.linkFresh || !!gw.ac5000Link;
+    if (live && ac.meterValid) {
+      return global.WattcycleAc5000History.pushSample({
+        t: Date.now(),
+        soc: ac.socPercent,
+        batt: ac.batteryPowerW,
+        grid: ac.gridPowerW,
+        pv: ac.pvPowerW,
+        load: ac.consumptionW,
+      });
+    }
+    return global.WattcycleAc5000History.all();
+  }
+
+  function paintViews(data, packHistory, solarHistory, ecoflowHistory, smartHistory, ac5000History) {
     global.WattcycleViews.overview(data);
     if (global.WattcycleViews.home) {
       global.WattcycleViews.home(data);
@@ -87,7 +107,14 @@
     if (global.WattcycleViews.smartmeter) {
       global.WattcycleViews.smartmeter(data, smartHistory);
     }
-    global.WattcycleViews.history(data, packHistory, solarHistory, ecoflowHistory, smartHistory);
+    global.WattcycleViews.history(
+      data,
+      packHistory,
+      solarHistory,
+      ecoflowHistory,
+      smartHistory,
+      ac5000History
+    );
     global.WattcycleViews.cells(data);
     global.WattcycleViews.temperatures(data);
     global.WattcycleViews.warnings(data);
@@ -101,6 +128,7 @@
     pushSolar: pushSolar,
     pushEcoflow: pushEcoflow,
     pushSmartMeter: pushSmartMeter,
+    pushAc5000: pushAc5000,
     paintViews: paintViews,
   };
 })(window);

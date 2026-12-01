@@ -5,9 +5,13 @@
 
   function seriesFrom(historyApi, samples, defs) {
     return defs.map(function (def) {
+      const points =
+        def.dayDelta && historyApi.toDayDeltaPoints
+          ? historyApi.toDayDeltaPoints(samples, def.key)
+          : historyApi.toPoints(samples, def.key);
       const row = {
         name: def.name,
-        points: historyApi.toPoints(samples, def.key),
+        points: points,
       };
       if (def.color) row.color = def.color;
       return row;
@@ -87,13 +91,13 @@
       },
       {
         id: "chartHistSolarEnergy",
-        defs: [{ name: "Wh", key: "wh", color: "#c084fc" }],
-        opts: { unit: "Wh", yDigits: 3 },
+        defs: [{ name: "Wh today", key: "wh", color: "#c084fc", dayDelta: true }],
+        opts: { unit: "Wh", yDigits: 3, legend: "UTC day (resets at midnight)" },
       },
       {
         id: "chartHistSolarCapacity",
-        defs: [{ name: "Ah", key: "ah", color: "#38bdf8" }],
-        opts: { unit: "Ah", yDigits: 3 },
+        defs: [{ name: "Ah today", key: "ah", color: "#38bdf8", dayDelta: true }],
+        opts: { unit: "Ah", yDigits: 3, legend: "UTC day (resets at midnight)" },
       },
     ];
     charts.forEach(function (chart) {
@@ -135,6 +139,55 @@
     });
   }
 
+  function paintAc5000(acHist) {
+    const hist = global.WattcycleAc5000History;
+    if (!hist) return;
+    const charts = [
+      {
+        id: "chartHistAcBatt",
+        defs: [{ name: "Batt", key: "batt", color: "#3ecf8e" }],
+        opts: {
+          unit: "W",
+          yDigits: 0,
+          signed: true,
+          legend: "+ charge / − discharge",
+          positiveColor: "#3ecf8e",
+          negativeColor: "#ff6b6b",
+        },
+      },
+      {
+        id: "chartHistAcGrid",
+        defs: [{ name: "Grid", key: "grid", color: "#60a5fa" }],
+        opts: {
+          unit: "W",
+          yDigits: 0,
+          signed: true,
+          legend: "+ import / − export",
+          positiveColor: "#f0b429",
+          negativeColor: "#3ecf8e",
+        },
+      },
+      {
+        id: "chartHistAcPv",
+        defs: [{ name: "PV", key: "pv", color: "#f0b429" }],
+        opts: { unit: "W", yDigits: 0 },
+      },
+      {
+        id: "chartHistAcLoad",
+        defs: [{ name: "Load", key: "load", color: "#c084fc" }],
+        opts: { unit: "W", yDigits: 0 },
+      },
+      {
+        id: "chartHistAcSoc",
+        defs: [{ name: "SoC", key: "soc", color: "#38bdf8" }],
+        opts: { unit: "%", yDigits: 0 },
+      },
+    ];
+    charts.forEach(function (chart) {
+      drawChart(chart.id, seriesFrom(hist, acHist, chart.defs), chart.opts);
+    });
+  }
+
   function paintSmartMeter(smartHist) {
     const hist = global.WattcycleSmartMeterHistory;
     drawChart(
@@ -151,8 +204,8 @@
     );
     drawChart(
       "chartHistSmEnergy",
-      seriesFrom(hist, smartHist, [{ name: "Wh", key: "wh", color: "#c084fc" }]),
-      { unit: "Wh", yDigits: 0 }
+      seriesFrom(hist, smartHist, [{ name: "Wh today", key: "wh", color: "#c084fc", dayDelta: true }]),
+      { unit: "Wh", yDigits: 0, legend: "UTC day (resets at midnight)" }
     );
     drawChart(
       "chartSmPagePower",
@@ -168,8 +221,8 @@
     );
     drawChart(
       "chartSmPageEnergy",
-      seriesFrom(hist, smartHist, [{ name: "Wh", key: "wh", color: "#c084fc" }]),
-      { unit: "Wh", yDigits: 0 }
+      seriesFrom(hist, smartHist, [{ name: "Wh today", key: "wh", color: "#c084fc", dayDelta: true }]),
+      { unit: "Wh", yDigits: 0, legend: "UTC day (resets at midnight)" }
     );
   }
 
@@ -177,6 +230,7 @@
     paintPack: paintPack,
     paintSolar: paintSolar,
     paintEco: paintEco,
+    paintAc5000: paintAc5000,
     paintSmartMeter: paintSmartMeter,
   };
 })(window);

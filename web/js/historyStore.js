@@ -133,6 +133,69 @@
       });
   }
 
+  function utcDayStartMs(nowMs) {
+    const d = new Date(nowMs);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+
+  /// Rebase cumulative meters so each UTC day starts at 0 (Wh / Ah counters).
+  function toDayDeltaPoints(history, key) {
+    const samples = (history || [])
+      .filter(function (sample) {
+        return typeof sample.t === "number" && typeof sample[key] === "number";
+      })
+      .slice()
+      .sort(function (a, b) {
+        return a.t - b.t;
+      });
+    let dayKey = null;
+    let baseline = null;
+    const out = [];
+    samples.forEach(function (sample) {
+      const d = new Date(sample.t);
+      const keyDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      if (dayKey !== keyDay) {
+        dayKey = keyDay;
+        baseline = sample[key];
+      }
+      let value = sample[key] - baseline;
+      if (value < 0) {
+        baseline = sample[key];
+        value = 0;
+      }
+      out.push({ t: sample.t, v: value });
+    });
+    return out;
+  }
+
+  /// Scalar UTC-day delta (last − first sample today) for live "Today" chips.
+  function dayDeltaToday(history, key) {
+    const start = utcDayStartMs(Date.now());
+    const points = (history || [])
+      .filter(function (sample) {
+        return (
+          sample &&
+          typeof sample.t === "number" &&
+          sample.t >= start &&
+          typeof sample[key] === "number"
+        );
+      })
+      .slice()
+      .sort(function (a, b) {
+        return a.t - b.t;
+      });
+    if (points.length === 0) {
+      return null;
+    }
+    const first = points[0][key];
+    const last = points[points.length - 1][key];
+    const delta = last - first;
+    if (Number.isFinite(delta) && delta >= 0) {
+      return delta;
+    }
+    return Number.isFinite(last) ? last : null;
+  }
+
   function createStore(storageKey) {
     const state = {
       storageKey: storageKey,
@@ -156,6 +219,8 @@
         return clearStore(state);
       },
       toPoints: toPoints,
+      toDayDeltaPoints: toDayDeltaPoints,
+      dayDeltaToday: dayDeltaToday,
     };
   }
 
@@ -163,4 +228,5 @@
   global.WattcycleSolarHistory = createStore("wattcycle.solar.history.v1");
   global.WattcycleEcoflowHistory = createStore("wattcycle.ecoflow.history.v1");
   global.WattcycleSmartMeterHistory = createStore("wattcycle.smartmeter.history.v1");
+  global.WattcycleAc5000History = createStore("wattcycle.ac5000.history.v1");
 })(window);

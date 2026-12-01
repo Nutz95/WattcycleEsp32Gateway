@@ -13,10 +13,10 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function activateHistoryTab(name) {
-    document.querySelectorAll(".subtab").forEach(function (tab) {
+    document.querySelectorAll("[data-history-tab]").forEach(function (tab) {
       tab.classList.toggle("active", tab.getAttribute("data-history-tab") === name);
     });
-    document.querySelectorAll(".history-panel").forEach(function (panel) {
+    document.querySelectorAll("[data-history-panel]").forEach(function (panel) {
       panel.hidden = panel.getAttribute("data-history-panel") !== name;
     });
   }
@@ -303,6 +303,15 @@
         clearLiveMergeFlag();
       });
     }
+    const clearAc5000 = document.getElementById("clearAc5000HistoryBtn");
+    if (clearAc5000) {
+      clearAc5000.addEventListener("click", function () {
+        if (global.WattcycleAc5000History) {
+          global.WattcycleAc5000History.clear();
+        }
+        clearLiveMergeFlag();
+      });
+    }
     const clearSmart = document.getElementById("clearSmartMeterHistoryBtn");
     if (clearSmart) {
       clearSmart.addEventListener("click", function () {
@@ -353,7 +362,7 @@
   function bind() {
     if (bound) return;
     bound = true;
-    document.querySelectorAll(".subtab").forEach(function (tab) {
+    document.querySelectorAll("[data-history-tab]").forEach(function (tab) {
       tab.addEventListener("click", function () {
         const name = tab.getAttribute("data-history-tab");
         activateHistoryTab(name);
@@ -370,7 +379,7 @@
     refreshSdDays();
   }
 
-  function renderHistory(data, packHistory, solarHistory, ecoflowHistory, smartHistory) {
+  function renderHistory(data, packHistory, solarHistory, ecoflowHistory, smartHistory, ac5000History) {
     bind();
     if (data.valid && typeof data.totalAh === "number" && data.totalAh > 0) {
       lastTotalAh = data.totalAh;
@@ -381,6 +390,11 @@
       activeDay && dayOverlayEco !== null
         ? dayOverlayEco
         : ecoflowHistory || global.WattcycleEcoflowHistory.all();
+    const acHist = Array.isArray(ac5000History)
+      ? ac5000History
+      : global.WattcycleAc5000History
+        ? global.WattcycleAc5000History.all()
+        : [];
     const maySm =
       !global.WattcycleGuest ||
       !global.WattcycleGuest.allows ||
@@ -397,6 +411,9 @@
     global.WattcycleHistoryCharts.paintPack(pack, lastTotalAh);
     global.WattcycleHistoryCharts.paintSolar(solar);
     global.WattcycleHistoryCharts.paintEco(ecoHist);
+    if (global.WattcycleHistoryCharts.paintAc5000) {
+      global.WattcycleHistoryCharts.paintAc5000(acHist);
+    }
     if (global.WattcycleHistoryCharts.paintSmartMeter) {
       global.WattcycleHistoryCharts.paintSmartMeter(smHist);
     }
