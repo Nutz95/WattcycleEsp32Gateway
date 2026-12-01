@@ -1,12 +1,15 @@
 (function (global) {
-  function renderFlowCharts(roll, pricingConfig, periodId) {
+  function renderFlowCharts(roll, pricingConfig, periodId, ecoMonthBars, ecoCostOpt) {
     const currency = (pricingConfig && pricingConfig.currency) || "EUR";
     const daily = (roll.days || []).filter(Boolean);
-    const cats = global.WattcycleReportsEcoBarCategories.buildEcoBarCategories(
-      daily,
-      periodId,
-      pricingConfig
-    );
+    const cats =
+      periodId === "year" && ecoMonthBars && ecoMonthBars.length
+        ? ecoMonthBars
+        : global.WattcycleReportsEcoBarCategories.buildEcoBarCategories(
+            daily,
+            periodId,
+            pricingConfig
+          );
     global.WattcycleReportsBars.drawCategoryBars(
       document.getElementById("chartRepFlowBars"),
       cats,
@@ -17,13 +20,20 @@
         emptyLabel: "No Eco AC-in energy",
       }
     );
-    const ecoRoll = global.WattcycleReportsCosting.emptyBuckets();
-    daily.forEach(function (day) {
-      global.WattcycleReportsCosting.mergeBuckets(
-        ecoRoll,
-        global.WattcycleReportsCosting.costEcoDay(pricingConfig, day)
-      );
-    });
+    let ecoRoll = ecoCostOpt || null;
+    if (!ecoRoll) {
+      const memo = global.WattcycleReportsCostMemo;
+      const configFp = memo ? memo.fingerprint(pricingConfig) : "";
+      ecoRoll = global.WattcycleReportsCosting.emptyBuckets();
+      daily.forEach(function (day) {
+        global.WattcycleReportsCosting.mergeBuckets(
+          ecoRoll,
+          memo
+            ? memo.costEcoDay(pricingConfig, day, configFp)
+            : global.WattcycleReportsCosting.costEcoDay(pricingConfig, day)
+        );
+      });
+    }
     const slices = Object.keys(ecoRoll.byBand).map(function (name) {
       return { label: name, value: ecoRoll.byBand[name].cost };
     });

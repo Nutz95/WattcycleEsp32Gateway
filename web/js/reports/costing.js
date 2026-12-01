@@ -204,14 +204,6 @@
     return buckets;
   }
 
-  function plugFeedOf(plugId) {
-    if (global.WattcyclePlugFeeds && global.WattcyclePlugFeeds.feedOf) {
-      return global.WattcyclePlugFeeds.feedOf(plugId);
-    }
-    const map = global.WattcyclePlugFeedById || {};
-    return map[plugId] === "streamAc" ? "streamAc" : "unknown";
-  }
-
   /// Stream-AC plugs run from UPS energy charged mostly in HC — bill as HC.
   function allocateStreamSelfUse(config, meterWh) {
     const rates = findNamedRates(config);
@@ -225,19 +217,25 @@
     };
   }
 
-  function costPlugDay(config, plugDay) {
+  /// streamSinceYmd: first Smart Meter history day; before that, Stream tags are ignored.
+  function costPlugDay(config, plugDay, streamSinceYmd) {
     const buckets = emptyBuckets();
     if (!plugDay || !plugDay.plugs) return buckets;
+    const since = streamSinceYmd || null;
     plugDay.plugs.forEach(function (plug) {
       const key = "plug:" + plug.id;
       const meterWh =
         typeof plug.wh === "number"
           ? plug.wh
           : global.WattcycleReportsPlugEnergy.plugDayWh(plug);
-      const allocated =
-        plugFeedOf(plug.id) === "streamAc"
-          ? allocateStreamSelfUse(config, meterWh)
-          : allocateMeterWh(config, plug.points || [], "p", meterWh);
+      const useStream = global.WattcycleReportsStreamFeedSince.isStreamFeedOnDay(
+        plug.id,
+        plugDay.date,
+        since
+      );
+      const allocated = useStream
+        ? allocateStreamSelfUse(config, meterWh)
+        : allocateMeterWh(config, plug.points || [], "p", meterWh);
       applyAllocation(buckets, key, allocated);
     });
     return buckets;

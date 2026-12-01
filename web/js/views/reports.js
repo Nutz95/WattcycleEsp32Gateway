@@ -5,8 +5,15 @@
   let lastFlow = null;
   let lastPlugs = null;
   let lastEcoCost = null;
+  let lastEcoMonthBars = null;
   let lastPeriodId = "month";
+  let lastPackDays = null;
+  let lastPlugDays = null;
+  let lastDayCount = 0;
   let activePanel = "flow";
+  let tariffEditorDirty = false;
+  let repaintingCosts = false;
+  let repaintTimer = null;
 
   function pricingConfig() {
     return global.WattcycleTariffStore.costingView(tariffConfig);
@@ -28,8 +35,13 @@
     document.querySelectorAll("[data-reports-panel]").forEach(function (panel) {
       panel.hidden = panel.getAttribute("data-reports-panel") !== name;
     });
+    if (name === "tariffs" && tariffEditorDirty) {
+      mountTariffEditor();
+      tariffEditorDirty = false;
+    }
+    // Paint the tab chrome first; defer heavy chart/compare work off the click stack.
     global.requestAnimationFrame(function () {
-      global.requestAnimationFrame(redrawActiveCharts);
+      global.setTimeout(redrawActiveCharts, 0);
     });
   }
 
@@ -54,8 +66,13 @@
       lastEcoCost = global.WattcycleReportsFlowCharts.renderFlowCharts(
         lastFlow.roll,
         pricingConfig(),
-        lastPeriodId
+        lastPeriodId,
+        lastEcoMonthBars,
+        lastEcoCost
       );
+    }
+    if (activePanel === "solar" && lastFlow && global.WattcycleReportsSolarCharts) {
+      global.WattcycleReportsSolarCharts.renderSolar(lastFlow.roll, lastPeriodId);
     }
     if (activePanel === "plugs" && lastPlugs) {
       const currency = (tariffConfig && tariffConfig.currency) || "EUR";
@@ -66,9 +83,10 @@
     }
   }
 
-  function renderFlow(roll, cost, ecoCost) {
+  function renderFlow(roll, cost, ecoCost, ecoMonthBars) {
     lastFlow = { roll: roll, cost: cost };
     lastEcoCost = ecoCost || global.WattcycleReportsCosting.emptyBuckets();
+    lastEcoMonthBars = ecoMonthBars || null;
     const currency = (tariffConfig && tariffConfig.currency) || "EUR";
     const blocked = pricingBlockedMessage();
     setText("repPackIn", fmtWh(roll.packInWh));
@@ -96,8 +114,13 @@
       lastEcoCost = global.WattcycleReportsFlowCharts.renderFlowCharts(
         roll,
         pricingConfig(),
-        lastPeriodId
+        lastPeriodId,
+        lastEcoMonthBars,
+        lastEcoCost
       );
+    }
+    if (activePanel === "solar" && global.WattcycleReportsSolarCharts) {
+      global.WattcycleReportsSolarCharts.renderSolar(roll, lastPeriodId);
     }
   }
 
@@ -153,6 +176,11 @@
     try {
       global.WattcycleTariffEditor.mount(editorRoot, tariffConfig, function (draft) {
         tariffConfig = draft;
+        if (global.WattcycleReportsComparePanel.invalidate) {
+          global.WattcycleReportsComparePanel.invalidate();
+        }
+        // Debounce: Sync hub / field edits must re-cost Flow + Plugs, not only Comparatif.
+        scheduleRepaintCosts();
       });
     } catch (err) {
       console.error("tariff editor mount failed", err);
@@ -163,32 +191,86 @@
 
   async function loadLocalTariffs() {
     tariffConfig = await global.WattcycleTariffStore.load();
-    mountTariffEditor();
+    if (activePanel === "tariffs") {
+      mountTariffEditor();
+      tariffEditorDirty = false;
+    } else {
+      tariffEditorDirty = true;
+    }
   }
 
-  async function syncHubTariffsBackground() {
-    if (!global.WattcycleTariffHubSync || !tariffConfig) {
+  function scheduleRepaintCosts() {
+    if (repaintTimer) {
+      global.clearTimeout(repaintTimer);
+    }
+    repaintTimer = global.setTimeout(function () {
+      repaintTimer = null;
+      repaintCosts();
+    }, 400);
+  }
+
+  /// Re-apply current tariffs on the already-loaded period (no CSV re-fetch).
+  async function repaintCosts() {
+    if (repaintingCosts || loading || !lastPackDays || !lastPlugDays || !tariffConfig) {
       return;
+    }
+    repaintingCosts = true;
+    try {
+      if (global.WattcycleReportsComparePanel.invalidate) {
+        global.WattcycleReportsComparePanel.invalidate();
+      }
+      await global.WattcycleReportsPeriodPaint.paintLoadedPeriod({
+        packDays: lastPackDays,
+        plugDays: lastPlugDays,
+        pricingConfig: pricingConfig(),
+        blocked: pricingBlockedMessage(),
+        periodId: lastPeriodId,
+        dayCount: lastDayCount,
+        tariffConfig: tariffConfig,
+        renderFlow: renderFlow,
+        renderPlugs: renderPlugs,
+        shouldRenderCompare: function () {
+          return activePanel === "compare";
+        },
+      });
+    } finally {
+      repaintingCosts = false;
+    }
+  }
+
+  async function syncHubTariffsBackground(options) {
+    const opts = options || {};
+    if (!global.WattcycleTariffHubSync || !tariffConfig) {
+      return false;
+    }
+    if (opts.onlyIfNeeded && !global.WattcycleTariffHubSync.needsPull(tariffConfig)) {
+      return false;
     }
     try {
       const synced = await global.WattcycleTariffHubSync.pullFromHub(tariffConfig);
       tariffConfig = await global.WattcycleTariffStore.saveValidated(synced);
-      mountTariffEditor();
-      if (lastFlow) {
-        renderFlow(lastFlow.roll, lastFlow.cost, lastEcoCost);
+      if (activePanel === "tariffs") {
+        mountTariffEditor();
+        tariffEditorDirty = false;
+      } else {
+        tariffEditorDirty = true;
       }
-      if (lastPlugs) {
-        renderPlugs(lastPlugs.roll, lastPlugs.cost);
+      if (global.WattcycleReportsComparePanel.invalidate) {
+        global.WattcycleReportsComparePanel.invalidate();
       }
-      global.WattcycleReportsComparePanel.render(tariffConfig);
+      if (!opts.skipRepaint) {
+        await repaintCosts();
+      }
+      return true;
     } catch (err) {
       // Hub offline / unsigned — keep IndexedDB draft.
+      return false;
     }
   }
 
   async function loadTariffsIntoUi() {
     await loadLocalTariffs();
-    await syncHubTariffsBackground();
+    await syncHubTariffsBackground({ skipRepaint: true });
   }
 
   async function fetchPackDay(date) {
@@ -240,6 +322,34 @@
     };
   }
 
+  async function paintLoadedRefresh(loaded, periodId, dayCount, totalSteps) {
+    lastPeriodId = periodId;
+    lastPackDays = loaded.packDays;
+    lastPlugDays = loaded.plugDays;
+    lastDayCount = dayCount;
+    setLoading(
+      true,
+      totalSteps,
+      totalSteps,
+      periodId === "year" ? "Costing year (cached complete months)…" : "Costing period…"
+    );
+    const message = await global.WattcycleReportsPeriodPaint.paintLoadedPeriod({
+      packDays: loaded.packDays,
+      plugDays: loaded.plugDays,
+      pricingConfig: pricingConfig(),
+      blocked: pricingBlockedMessage(),
+      periodId: periodId,
+      dayCount: dayCount,
+      tariffConfig: tariffConfig,
+      renderFlow: renderFlow,
+      renderPlugs: renderPlugs,
+      shouldRenderCompare: function () {
+        return activePanel === "compare";
+      },
+    });
+    setLoading(false, totalSteps, totalSteps, message);
+  }
+
   async function refresh() {
     if (loading) return;
     const periodEl = document.getElementById("reportsPeriod");
@@ -266,34 +376,35 @@
       totalSteps,
       "Loading " + bounds.days.length + " day(s) " + fromLabel + " → " + toLabel + "…"
     );
-    const tick = makeProgressTick(totalSteps, fromLabel, toLabel);
     try {
       const loaded = await global.WattcycleReportsPeriodLoad.loadPeriodDays(
         bounds,
         fetchPackDay,
         fetchPlugDay,
-        tick
+        makeProgressTick(totalSteps, fromLabel, toLabel)
       );
-      lastPeriodId = periodEl.value;
-      const message = global.WattcycleReportsPeriodPaint.paintLoadedPeriod({
-        packDays: loaded.packDays,
-        plugDays: loaded.plugDays,
-        pricingConfig: pricingConfig(),
-        blocked: pricingBlockedMessage(),
-        periodId: periodEl.value,
-        dayCount: bounds.days.length,
-        tariffConfig: tariffConfig,
-        renderFlow: renderFlow,
-        renderPlugs: renderPlugs,
-      });
-      setLoading(false, totalSteps, totalSteps, message);
+      await paintLoadedRefresh(loaded, periodEl.value, bounds.days.length, totalSteps);
     } catch (error) {
       setLoading(false, 0, 1, "Load failed: " + (error && error.message ? error.message : "error"));
     }
   }
 
+  /// Called every time the Reports tab is opened (bind() is once; this re-enters).
+  async function onReportsEnter() {
+    if (!bound || loading) {
+      return;
+    }
+    const pulled = await syncHubTariffsBackground({ onlyIfNeeded: true });
+    if (!pulled && activePanel === "compare") {
+      global.WattcycleReportsComparePanel.render(tariffConfig);
+    }
+  }
+
   function bind() {
-    if (bound) return;
+    if (bound) {
+      onReportsEnter();
+      return;
+    }
     bound = true;
     setLoading(false, 0, 1, "Preparing…");
     const anchor = document.getElementById("reportsAnchor");
@@ -315,17 +426,15 @@
         tariffConfig = next;
       },
       function () {
-        if (lastFlow) renderFlow(lastFlow.roll, lastFlow.cost, lastEcoCost);
-        if (lastPlugs) renderPlugs(lastPlugs.roll, lastPlugs.cost);
-        global.WattcycleReportsComparePanel.render(tariffConfig);
+        repaintCosts();
       }
     );
     loadLocalTariffs()
       .then(function () {
-        return refresh();
+        return syncHubTariffsBackground({ skipRepaint: true });
       })
       .then(function () {
-        return syncHubTariffsBackground();
+        return refresh();
       })
       .catch(function (err) {
         setLoading(

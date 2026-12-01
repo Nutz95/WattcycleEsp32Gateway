@@ -21,7 +21,7 @@
     return incomplete;
   }
 
-  function costPlugsForProfile(subscription, profileId, plugDays) {
+  function costPlugsForProfile(subscription, profileId, plugDays, streamSinceYmd) {
     const draft = Object.assign({}, global.WattcycleSubscriptionMigrate.migrate(subscription), {
       activeId: profileId,
     });
@@ -36,12 +36,14 @@
       };
     }
     const buckets = global.WattcycleReportsCosting.emptyBuckets();
+    const memo = global.WattcycleReportsCostMemo;
+    const configFp = memo ? memo.fingerprint(view) : "";
     (plugDays || []).forEach(function (day) {
       if (!day) return;
-      global.WattcycleReportsCosting.mergeBuckets(
-        buckets,
-        global.WattcycleReportsCosting.costPlugDay(view, day)
-      );
+      const dayBuckets = memo
+        ? memo.costPlugDay(view, day, streamSinceYmd, configFp, profileId)
+        : global.WattcycleReportsCosting.costPlugDay(view, day, streamSinceYmd);
+      global.WattcycleReportsCosting.mergeBuckets(buckets, dayBuckets);
     });
     return {
       profileId: profileId,
@@ -52,8 +54,8 @@
     };
   }
 
-  function buildRow(cfg, id, plugDays, dateList, periodId, dayCount) {
-    const priced = costPlugsForProfile(cfg, id, plugDays);
+  function buildRow(cfg, id, plugDays, dateList, periodId, dayCount, streamSinceYmd) {
+    const priced = costPlugsForProfile(cfg, id, plugDays, streamSinceYmd);
     const labels = global.WattcycleSubscriptionIds.PROFILE_LABELS;
     const incomplete =
       id === "trv_tempo" ? countTempoIncompleteDays(cfg, dateList) : 0;
@@ -89,14 +91,14 @@
     };
   }
 
-  function compare(subscription, plugDays, periodId, dayCount) {
+  function compare(subscription, plugDays, periodId, dayCount, streamSinceYmd) {
     const cfg = global.WattcycleSubscriptionMigrate.migrate(subscription);
     const ids = enabledProfileIds(cfg);
     const dateList = (plugDays || []).map(function (d) {
       return d && d.date;
     });
     const rows = ids.map(function (id) {
-      return buildRow(cfg, id, plugDays, dateList, periodId, dayCount);
+      return buildRow(cfg, id, plugDays, dateList, periodId, dayCount, streamSinceYmd);
     });
     const activeRow = rows.find(function (row) {
       return row.active && !row.unavailable && Number.isFinite(row.total);

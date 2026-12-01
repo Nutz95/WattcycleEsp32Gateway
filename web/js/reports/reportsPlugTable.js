@@ -16,9 +16,17 @@
     return global.WattcycleReportsPlugCharts.bandWh(equip, bandName);
   }
 
+  function appendCell(tr, text) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    tr.appendChild(td);
+  }
+
   function fill(tbody, roll, cost, currency, fmtWh, fmtCost) {
     if (!tbody) return;
-    tbody.innerHTML = "";
+    while (tbody.firstChild) {
+      tbody.removeChild(tbody.firstChild);
+    }
     (roll.plugs || []).forEach(function (plug) {
       const equip = cost.byEquipment["plug:" + plug.id] || { wh: 0, cost: 0, byBand: {} };
       const wh = Number.isFinite(equip.wh) && equip.wh > 0 ? equip.wh : plug.wh;
@@ -27,26 +35,16 @@
         global.WattcyclePlugFeeds && global.WattcyclePlugFeeds.feedOf
           ? global.WattcyclePlugFeeds.feedOf(plug.id) === "streamAc"
           : false;
-      const label = (plug.name || plug.id) + (stream ? " · Stream AC" : "");
+      const label = (plug.name || plug.id || "") + (stream ? " · Stream AC" : "");
       const tr = document.createElement("tr");
-      tr.innerHTML =
-        "<td>" +
-        label +
-        "</td><td>" +
-        fmtWh(wh) +
-        "</td><td>" +
-        fmtWh(bandWh(equip, "HP")) +
-        "</td><td>" +
-        fmtWh(bandWh(equip, "HC")) +
-        "</td><td>" +
-        fmtCost(bandCost(equip, "HP"), currency) +
-        "</td><td>" +
-        fmtCost(bandCost(equip, "HC"), currency) +
-        "</td><td>" +
-        fmtCost(equip.cost, currency) +
-        "</td><td>" +
-        (Number.isFinite(avg) ? avg.toFixed(3) : "—") +
-        "</td>";
+      appendCell(tr, label);
+      appendCell(tr, fmtWh(wh));
+      appendCell(tr, fmtWh(bandWh(equip, "HP")));
+      appendCell(tr, fmtWh(bandWh(equip, "HC")));
+      appendCell(tr, fmtCost(bandCost(equip, "HP"), currency));
+      appendCell(tr, fmtCost(bandCost(equip, "HC"), currency));
+      appendCell(tr, fmtCost(equip.cost, currency));
+      appendCell(tr, Number.isFinite(avg) ? avg.toFixed(3) : "—");
       tbody.appendChild(tr);
     });
   }

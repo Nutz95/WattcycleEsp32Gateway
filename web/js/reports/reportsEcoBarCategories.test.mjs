@@ -22,6 +22,7 @@ function loadSandbox() {
     "tariffPricingResolve.js",
     "tariffPriceAt.js",
     "costing.js",
+    "reportsCostMemo.js",
     "reportsChartAxis.js",
     "reportsEcoBarCategories.js",
   ];

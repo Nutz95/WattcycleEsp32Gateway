@@ -145,6 +145,35 @@
     return res.json();
   }
 
+  /// True when the browser copy has no catalog yet, is marked stale, or is older than 6 h.
+  function needsPull(config) {
+    const cfg = global.WattcycleSubscriptionMigrate.migrate(config);
+    const meta = cfg.catalogMeta || {};
+    if (!meta.fetchedAt) {
+      return true;
+    }
+    if (meta.stale) {
+      return true;
+    }
+    const fetchedMs = Date.parse(meta.fetchedAt);
+    if (!Number.isFinite(fetchedMs)) {
+      return true;
+    }
+    const maxAgeMs = 6 * 60 * 60 * 1000;
+    if (Date.now() - fetchedMs > maxAgeMs) {
+      return true;
+    }
+    const tempo = cfg.tempoCalendar || {};
+    if (!tempo.fetchedAt) {
+      return true;
+    }
+    const tempoMs = Date.parse(tempo.fetchedAt);
+    if (!Number.isFinite(tempoMs) || Date.now() - tempoMs > maxAgeMs) {
+      return true;
+    }
+    return false;
+  }
+
   global.WattcycleTariffHubSync = {
     mergeCatalog: mergeCatalog,
     mergeTempo: mergeTempo,
@@ -152,5 +181,6 @@
     pullFromHub: pullFromHub,
     requestHubRefresh: requestHubRefresh,
     powerKvaOf: powerKvaOf,
+    needsPull: needsPull,
   };
 })(window);

@@ -34,6 +34,21 @@
     return cache.authorized.slice();
   }
 
+  /// Sorted id=feed fingerprint so Reports caches invalidate after retag.
+  function fingerprint() {
+    const ids = Object.keys(cache.feedById).sort();
+    const parts = ids.map(function (id) {
+      return id + "=" + cache.feedById[id];
+    });
+    let text = parts.join("|");
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+  }
+
   function refresh(force) {
     const now = Date.now();
     if (!force && cache.fetchedAt && now - cache.fetchedAt < 2500) {
@@ -77,5 +92,6 @@
     isStreamAc: isStreamAc,
     authorized: authorized,
     remember: remember,
+    fingerprint: fingerprint,
   };
 })(window);

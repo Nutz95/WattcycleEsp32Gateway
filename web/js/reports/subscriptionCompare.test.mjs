@@ -21,7 +21,9 @@ function loadSandbox() {
     "tariffPricingResult.js",
     "tariffPricingResolve.js",
     "tariffPriceAt.js",
+    "streamFeedSince.js",
     "costing.js",
+    "reportsCostMemo.js",
     "subscriptionFeeProrata.js",
     "subscriptionCompareRows.js",
     "subscriptionCompareTable.js",
@@ -30,6 +32,11 @@ function loadSandbox() {
     const code = fs.readFileSync(path.join(here, file), "utf8");
     vm.runInNewContext(code, sandbox, { filename: file });
   }
+  sandbox.WattcyclePlugFeeds = {
+    feedOf: function () {
+      return "grid";
+    },
+  };
   return sandbox;
 }
 

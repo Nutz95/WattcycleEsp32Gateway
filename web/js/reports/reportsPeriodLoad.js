@@ -3,27 +3,41 @@
     const flowCost = global.WattcycleReportsCosting.emptyBuckets();
     const ecoCost = global.WattcycleReportsCosting.emptyBuckets();
     const plugCost = global.WattcycleReportsCosting.emptyBuckets();
+    const streamSinceYmd = global.WattcycleReportsStreamFeedSince.earliestSmartMeterDay(packDays);
     if (!blocked) {
+      const memo = global.WattcycleReportsCostMemo;
+      const configFp = memo ? memo.fingerprint(pricingConfig) : "";
       packDays.forEach(function (day) {
         if (!day) return;
         global.WattcycleReportsCosting.mergeBuckets(
           flowCost,
-          global.WattcycleReportsCosting.costPackDay(pricingConfig, day)
+          memo
+            ? memo.costPackDay(pricingConfig, day, configFp)
+            : global.WattcycleReportsCosting.costPackDay(pricingConfig, day)
         );
         global.WattcycleReportsCosting.mergeBuckets(
           ecoCost,
-          global.WattcycleReportsCosting.costEcoDay(pricingConfig, day)
+          memo
+            ? memo.costEcoDay(pricingConfig, day, configFp)
+            : global.WattcycleReportsCosting.costEcoDay(pricingConfig, day)
         );
       });
       plugDays.forEach(function (day) {
         if (!day) return;
         global.WattcycleReportsCosting.mergeBuckets(
           plugCost,
-          global.WattcycleReportsCosting.costPlugDay(pricingConfig, day)
+          memo
+            ? memo.costPlugDay(pricingConfig, day, streamSinceYmd, configFp, "active")
+            : global.WattcycleReportsCosting.costPlugDay(pricingConfig, day, streamSinceYmd)
         );
       });
     }
-    return { flowCost: flowCost, ecoCost: ecoCost, plugCost: plugCost };
+    return {
+      flowCost: flowCost,
+      ecoCost: ecoCost,
+      plugCost: plugCost,
+      streamSinceYmd: streamSinceYmd,
+    };
   }
 
   function syncPlugWhFromCost(plugRoll, plugCost) {

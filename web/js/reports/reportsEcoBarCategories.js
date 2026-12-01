@@ -23,9 +23,19 @@
     into.other += values.other || 0;
   }
 
+  function costEco(pricingConfig, day, configFp) {
+    const memo = global.WattcycleReportsCostMemo;
+    if (memo) {
+      return memo.costEcoDay(pricingConfig, day, configFp);
+    }
+    return global.WattcycleReportsCosting.costEcoDay(pricingConfig, day);
+  }
+
   /// Build Eco AC-in stacked bar categories for the selected Reports period.
   function buildEcoBarCategories(days, periodId, pricingConfig) {
     const daily = (days || []).filter(Boolean);
+    const memo = global.WattcycleReportsCostMemo;
+    const configFp = memo ? memo.fingerprint(pricingConfig) : "";
     if (periodId === "year") {
       const byMonth = {};
       daily.forEach(function (day) {
@@ -33,8 +43,7 @@
         if (!byMonth[key]) {
           byMonth[key] = { HP: 0, HC: 0, other: 0 };
         }
-        const eco = global.WattcycleReportsCosting.costEcoDay(pricingConfig, day);
-        addValues(byMonth[key], bucketsToHpHc(eco));
+        addValues(byMonth[key], bucketsToHpHc(costEco(pricingConfig, day, configFp)));
       });
       return Object.keys(byMonth)
         .sort()
@@ -46,10 +55,9 @@
         });
     }
     return daily.map(function (day) {
-      const eco = global.WattcycleReportsCosting.costEcoDay(pricingConfig, day);
       return {
         label: global.WattcycleReportsChartAxis.chartAxisLabel(day.date, periodId),
-        values: bucketsToHpHc(eco),
+        values: bucketsToHpHc(costEco(pricingConfig, day, configFp)),
       };
     });
   }
