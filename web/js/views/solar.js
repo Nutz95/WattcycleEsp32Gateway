@@ -13,6 +13,37 @@
     el.className = ok ? "ok" : "bad";
   }
 
+  function pickToday(liveToday, historyDelta) {
+    const live = Number(liveToday);
+    const hist = Number(historyDelta);
+    const liveOk = Number.isFinite(live) && live > 0;
+    const histOk = Number.isFinite(hist) && hist > 0;
+    if (liveOk && histOk) {
+      return Math.max(live, hist);
+    }
+    if (liveOk) {
+      return live;
+    }
+    if (histOk) {
+      return hist;
+    }
+    if (Number.isFinite(live) && live === 0 && histOk) {
+      return hist;
+    }
+    if (Number.isFinite(live)) {
+      return live;
+    }
+    return histOk ? hist : liveToday;
+  }
+
+  function historyTodayDelta(history, key) {
+    const api = global.WattcycleSolarHistory;
+    if (api && api.dayDeltaToday) {
+      return api.dayDeltaToday(history, key);
+    }
+    return null;
+  }
+
   async function sendCommand(command) {
     const status = document.getElementById("solarCmdStatus");
     if (status) status.textContent = "Sending…";
@@ -43,25 +74,20 @@
     });
   }
 
-  function fillEnergyMetrics(solar) {
+  function fillEnergyMetrics(solar, solarHistory) {
+    const todayWh = pickToday(solar.energyWhToday, historyTodayDelta(solarHistory, "wh"));
+    const todayAh = pickToday(solar.capacityAhToday, historyTodayDelta(solarHistory, "ah"));
     document.getElementById("solarPageVoltage").textContent = fmt(solar.voltage, "V", 2);
     document.getElementById("solarPageCurrent").textContent = fmt(solar.current, "A", 3);
     document.getElementById("solarPagePowerMetric").textContent = fmt(solar.power, "W", 2);
-    document.getElementById("solarPageEnergyToday").textContent =
-      fmt(solar.energyWhToday, "Wh", 3);
-    document.getElementById("solarPageCapacityToday").textContent =
-      fmt(solar.capacityAhToday, "Ah", 3);
+    document.getElementById("solarPageEnergyToday").textContent = fmt(todayWh, "Wh", 3);
+    document.getElementById("solarPageCapacityToday").textContent = fmt(todayAh, "Ah", 3);
     document.getElementById("solarPageEnergy").textContent = fmt(solar.energyWh, "Wh", 3);
     document.getElementById("solarPageCapacity").textContent = fmt(solar.capacityAh, "Ah", 3);
     document.getElementById("solarPageTemp").textContent = fmt(solar.tempC, "°C", 1);
   }
 
-  function renderSolar(data, solarHistory) {
-    bindCommands();
-    const solar = data.solar || {};
-    const solarLink = !!(data.gateway && data.gateway.solarLink);
-    const sppOk = !!(data.gateway && data.gateway.spp);
-
+  function paintSolarHeader(solar, solarLink, sppOk) {
     document.getElementById("solarPagePower").textContent = solar.valid
       ? fmt(solar.power, "W", 2)
       : "-- W";
@@ -82,33 +108,45 @@
         : "--";
       encEl.className = encrypted ? "ok" : (solarLink ? "warn" : "bad");
     }
-    fillEnergyMetrics(solar);
+  }
 
+  function paintSolarCharts(solarHistory) {
+    const hist = global.WattcycleSolarHistory;
     global.WattcycleCharts.drawSeries(
       document.getElementById("chartSolarVoltage"),
-      [{ name: "V", color: "#60a5fa", points: global.WattcycleSolarHistory.toPoints(solarHistory, "v") }],
+      [{ name: "V", color: "#60a5fa", points: hist.toPoints(solarHistory, "v") }],
       { unit: "V", yDigits: 2 }
     );
     global.WattcycleCharts.drawSeries(
       document.getElementById("chartSolarCurrent"),
-      [{ name: "I", color: "#3ecf8e", points: global.WattcycleSolarHistory.toPoints(solarHistory, "i") }],
+      [{ name: "I", color: "#3ecf8e", points: hist.toPoints(solarHistory, "i") }],
       { unit: "A", yDigits: 3 }
     );
     global.WattcycleCharts.drawSeries(
       document.getElementById("chartSolarPower"),
-      [{ name: "P", color: "#f0b429", points: global.WattcycleSolarHistory.toPoints(solarHistory, "p") }],
+      [{ name: "P", color: "#f0b429", points: hist.toPoints(solarHistory, "p") }],
       { unit: "W", yDigits: 2 }
     );
     global.WattcycleCharts.drawSeries(
       document.getElementById("chartSolarEnergy"),
-      [{ name: "Wh", color: "#c084fc", points: global.WattcycleSolarHistory.toPoints(solarHistory, "wh") }],
-      { unit: "Wh", yDigits: 3 }
+      [{ name: "Wh today", color: "#c084fc", points: hist.toDayDeltaPoints(solarHistory, "wh") }],
+      { unit: "Wh", yDigits: 3, legend: "UTC day (resets at midnight)" }
     );
     global.WattcycleCharts.drawSeries(
       document.getElementById("chartSolarCapacity"),
-      [{ name: "Ah", color: "#38bdf8", points: global.WattcycleSolarHistory.toPoints(solarHistory, "ah") }],
-      { unit: "Ah", yDigits: 3 }
+      [{ name: "Ah today", color: "#38bdf8", points: hist.toDayDeltaPoints(solarHistory, "ah") }],
+      { unit: "Ah", yDigits: 3, legend: "UTC day (resets at midnight)" }
     );
+  }
+
+  function renderSolar(data, solarHistory) {
+    bindCommands();
+    const solar = data.solar || {};
+    const solarLink = !!(data.gateway && data.gateway.solarLink);
+    const sppOk = !!(data.gateway && data.gateway.spp);
+    paintSolarHeader(solar, solarLink, sppOk);
+    fillEnergyMetrics(solar, solarHistory);
+    paintSolarCharts(solarHistory);
   }
 
   global.WattcycleViews = global.WattcycleViews || {};
