@@ -154,7 +154,7 @@ void recordHistory() {
   storage::HistorySample sample = {};
   sample.epochUtc = ntpClock.nowEpoch();
   storage::fillHistorySample(sample, store.battery(), store.solar(), store.ecoflow(),
-                             store.smartMeter());
+                             store.smartMeter(), store.ac5000());
   history.append(sample);
 }
 

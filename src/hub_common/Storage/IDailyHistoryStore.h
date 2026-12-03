@@ -34,6 +34,12 @@ struct HistorySample {
   bool smValid = false;
   int16_t smGridW = 0;
   uint32_t smEnergyWh = 0;
+  /// EF Stream / AC5000 columns (CSV v5+). Older rows omit them.
+  bool streamValid = false;
+  uint8_t streamSocPercent = 0;
+  int16_t streamBattW = 0;
+  int16_t streamGridW = 0;
+  int16_t streamLoadW = 0;
 };
 
 /// Called once with total byte size before chunks (may be 0 if unknown).

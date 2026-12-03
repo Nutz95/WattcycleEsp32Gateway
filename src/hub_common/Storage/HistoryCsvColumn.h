@@ -30,6 +30,11 @@ enum class HistoryCsvColumn : uint8_t {
   SmOk,
   SmGridW,
   SmEnergyWh,
+  StreamOk,
+  StreamSoc,
+  StreamBattW,
+  StreamGridW,
+  StreamLoadW,
   Count
 };
 

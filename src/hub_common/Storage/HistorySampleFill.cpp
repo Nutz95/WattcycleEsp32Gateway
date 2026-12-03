@@ -5,7 +5,8 @@ namespace wattcycle::storage {
 void fillHistorySample(HistorySample& sample, const bms::BatteryTelemetry& battery,
                        const telemetry::SolarBridgeTelemetry& solar,
                        const telemetry::EcoFlowBridgeTelemetry& eco,
-                       const telemetry::SmartMeterBridgeTelemetry& smartMeter) {
+                       const telemetry::SmartMeterBridgeTelemetry& smartMeter,
+                       const telemetry::Ac5000Telemetry& ac5000) {
   sample.socPercent = static_cast<uint8_t>(battery.stateOfChargePercent);
   sample.packVoltageV = battery.moduleVoltage;
   sample.packCurrentA = battery.currentAmps;
@@ -29,6 +30,11 @@ void fillHistorySample(HistorySample& sample, const bms::BatteryTelemetry& batte
   sample.smValid = smartMeter.linkFresh && smartMeter.bleConnected && smartMeter.powerValid;
   sample.smGridW = smartMeter.gridPowerW;
   sample.smEnergyWh = smartMeter.gridEnergyWh;
+  sample.streamValid = ac5000.linkFresh && ac5000.meterValid;
+  sample.streamSocPercent = ac5000.socPercent;
+  sample.streamBattW = ac5000.batteryPowerW;
+  sample.streamGridW = ac5000.gridPowerW;
+  sample.streamLoadW = ac5000.consumptionW;
 }
 
 }  // namespace wattcycle::storage

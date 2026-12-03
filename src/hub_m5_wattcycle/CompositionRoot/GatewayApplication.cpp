@@ -166,7 +166,8 @@ void GatewayApplication::maybeAppendHistory() {
   storage::HistorySample sample = {};
   sample.epochUtc = ntpClock_.nowEpoch();
   storage::fillHistorySample(sample, telemetryStore_.battery(), telemetryStore_.solar(),
-                             telemetryStore_.ecoflow(), telemetryStore_.smartMeter());
+                             telemetryStore_.ecoflow(), telemetryStore_.smartMeter(),
+                             telemetryStore_.ac5000());
   historyStore_.append(sample);
 }
 

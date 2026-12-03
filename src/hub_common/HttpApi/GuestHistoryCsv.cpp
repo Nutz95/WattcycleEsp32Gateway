@@ -20,6 +20,8 @@ constexpr uint32_t kTemps =
 /// Smart Meter day columns: dedicated tab, or Reports for energy costing.
 constexpr uint32_t kSmartMeter =
     auth::IGuestAccess::kTabSmartMeter | kReports;
+/// EF Stream day columns: Stream page and/or Reports (SM ledger pass-through / inject).
+constexpr uint32_t kAc5000 = auth::IGuestAccess::kTabAc5000 | kReports;
 
 constexpr uint32_t kGuestTabsByColumn[static_cast<size_t>(storage::HistoryCsvColumn::Count)] = {
     kAlways,     // Epoch
@@ -46,7 +48,18 @@ constexpr uint32_t kGuestTabsByColumn[static_cast<size_t>(storage::HistoryCsvCol
     kSmartMeter, // SmOk
     kSmartMeter, // SmGridW
     kSmartMeter, // SmEnergyWh
+    kAc5000,     // StreamOk
+    kAc5000,     // StreamSoc
+    kAc5000,     // StreamBattW
+    kAc5000,     // StreamGridW (UPS port W in CSV)
+    kAc5000,     // StreamLoadW
 };
+
+static_assert(
+    sizeof(kGuestTabsByColumn) / sizeof(kGuestTabsByColumn[0]) ==
+        static_cast<size_t>(storage::HistoryCsvColumn::Count),
+    "Guest history CSV ACL must list every HistoryCsvColumn");
+
 
 bool keepHistoryColumn(uint32_t mask, int index) {
   storage::HistoryCsvColumn column = storage::HistoryCsvColumn::Epoch;
