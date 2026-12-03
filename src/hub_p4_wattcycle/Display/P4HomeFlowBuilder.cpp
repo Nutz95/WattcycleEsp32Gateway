@@ -1,6 +1,9 @@
 #include "Display/P4HomeFlowBuilder.h"
 
+#include "Home/StreamGridEdge.h"
+
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 
@@ -66,22 +69,20 @@ P4HomeFlow buildP4HomeFlow(const telemetry::ITelemetryStore& store, const P4Plug
   flow.ac5000Valid = ac.linkFresh && ac.meterValid;
   flow.ac5000W = flow.ac5000Valid ? ac.batteryPowerW : 0;
   flow.ac5000Soc = flow.ac5000Valid ? static_cast<int>(ac.socPercent) : 0;
-  flow.streamGridValid = flow.ac5000Valid;
-  flow.streamGridW = flow.ac5000Valid ? ac.gridPowerW : 0;
-  // Prefer STREAM grid port sign; fall back to battery surplus past AC-out plugs.
-  if (flow.streamGridValid && std::fabs(static_cast<float>(flow.streamGridW)) > kHomeEpsW) {
-    flow.streamInjecting = flow.streamGridW < 0;
-  } else if (flow.ac5000Valid && flow.ac5000W < 0) {
-    const float surplus = static_cast<float>(-flow.ac5000W) - streamPlugsSum;
-    flow.streamInjecting = surplus > kHomeEpsW;
+  // Live Home edge = −batt − AC_out (not Modbus UPS port; that stays on the Stream page / CSV).
+  if (flow.ac5000Valid) {
+    const int acOut =
+        wattcycle::home::resolveStreamAcOutW(ac.consumptionW, roundWatts(streamPlugsSum));
+    flow.streamEdgeValid = true;
+    flow.streamEdgeW = wattcycle::home::streamGridEdgeW(flow.ac5000W, acOut);
+    flow.streamInjecting = flow.streamEdgeW > static_cast<int>(kHomeEpsW);
   }
   flow.ac5000Active =
-      (flow.ac5000Valid && (std::fabs(static_cast<float>(flow.ac5000W)) > kHomeEpsW ||
-                            std::fabs(static_cast<float>(flow.streamGridW)) > kHomeEpsW)) ||
+      (flow.streamEdgeValid && std::abs(flow.streamEdgeW) > static_cast<int>(kHomeEpsW)) ||
+      (flow.ac5000Valid && std::abs(flow.ac5000W) > static_cast<int>(kHomeEpsW)) ||
       std::fabs(streamPlugsSum) > kHomeEpsW;
 
-  // Other = unmetered import load (SM − grid plugs). Floor at 0: net export already
-  // shows on Grid; Stream batt/grid/AC are separate. Do not subtract battery W.
+  // Other = unmetered import (SM − grid plugs), floored at 0. Do not subtract battery W.
   if (flow.gridValid) {
     const float other = static_cast<float>(flow.gridW) - gridPlugsSum;
     flow.otherW = other > 0.0f ? roundWatts(other) : 0;

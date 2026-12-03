@@ -38,7 +38,6 @@ class P4HomeView {
   lv_obj_t* acCard_ = nullptr;
   lv_obj_t* acSoc_ = nullptr;
   lv_obj_t* acBatt_ = nullptr;
-  lv_obj_t* acGrid_ = nullptr;
   lv_obj_t* acPlugsWatts_ = nullptr;
   lv_obj_t* otherCard_ = nullptr;
   lv_obj_t* otherWatts_ = nullptr;
@@ -48,6 +47,7 @@ class P4HomeView {
   lv_obj_t* streamChipLabels_[kHomeChipSlots] = {};
   lv_obj_t* edgeGridPlugs_ = nullptr;
   lv_obj_t* edgeGridAc_ = nullptr;
+  lv_obj_t* edgeGridAcWatts_ = nullptr;
   lv_obj_t* edgeGridOther_ = nullptr;
   lv_obj_t* edgePlugsChips_ = nullptr;
   lv_obj_t* edgeStreamPlugs_ = nullptr;

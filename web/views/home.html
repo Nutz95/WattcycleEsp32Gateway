@@ -22,6 +22,8 @@
       <path id="homeEdgeGridAc" class="flow-edge flow-edge-bidir"
             data-path-fwd="M 180 70 V 108" data-path-rev="M 180 108 V 70"
             d="M 180 70 V 108" marker-end="url(#homeFlowArrow)" />
+      <text id="homeLblStreamEdgeW" x="198" y="94" text-anchor="start"
+            class="flow-label flow-label-balance">-- W</text>
       <path id="homeEdgeGridOther" class="flow-edge"
             data-path-fwd="M 240 70 L 302 108" data-path-rev="M 302 108 L 240 70"
             d="M 240 70 L 302 108" marker-end="url(#homeFlowArrow)" />
@@ -29,8 +31,8 @@
             data-path-fwd="M 58 196 V 248" data-path-rev="M 58 248 V 196"
             d="M 58 196 V 248" marker-end="url(#homeFlowArrow)" />
       <path id="homeEdgeStreamPlugs" class="flow-edge"
-            data-path-fwd="M 180 234 V 248" data-path-rev="M 180 248 V 234"
-            d="M 180 234 V 248" marker-end="url(#homeFlowArrow)" />
+            data-path-fwd="M 180 216 V 248" data-path-rev="M 180 248 V 216"
+            d="M 180 216 V 248" marker-end="url(#homeFlowArrow)" />
 
       <g id="homeNodeGrid" class="flow-node flow-node-hub flow-node-link link-down" data-goto="smartmeter"
          role="button" tabindex="0" aria-label="Open Smart Meter" transform="translate(108,8)">
@@ -49,12 +51,11 @@
 
       <g id="homeNodeAc5000" class="flow-node flow-node-link link-down" data-goto="ac5000"
          role="button" tabindex="0" aria-label="Open EF Stream" transform="translate(122,108)">
-        <rect width="116" height="126" rx="8" />
+        <rect width="116" height="108" rx="8" />
         <text x="58" y="18" text-anchor="middle" class="flow-node-title">EF Stream</text>
         <text x="58" y="36" text-anchor="middle" class="flow-node-sub" id="homeLblStreamSoc">--%</text>
         <text x="58" y="54" text-anchor="middle" class="flow-node-sub" id="homeLblAc5000W">batt -- W</text>
-        <text x="58" y="72" text-anchor="middle" class="flow-node-sub" id="homeLblStreamGridW">grid -- W</text>
-        <text x="58" y="90" text-anchor="middle" class="flow-node-sub" id="homeLblStreamPlugsW">AC -- W</text>
+        <text x="58" y="78" text-anchor="middle" class="flow-node-sub" id="homeLblStreamPlugsW">AC -- W</text>
       </g>
 
       <g id="homeNodeOther" class="flow-node" transform="translate(252,112)">
@@ -67,5 +68,5 @@
       <g id="homeStreamPlugChips" transform="translate(122, 252)"></g>
     </svg>
   </div>
-  <p class="hint" id="homeFlowHint">Other = unmetered import load (SM grid − grid plugs, floored at 0). Export shows on Grid; Stream batt/grid/AC are separate.</p>
+  <p class="hint" id="homeFlowHint">Grid = Smart Meter. Stream↔Grid edge = −batt − AC (+ inject / − UPS import). UPS port detail is on the EF Stream page. Other = SM − grid plugs (min 0).</p>
 </section>

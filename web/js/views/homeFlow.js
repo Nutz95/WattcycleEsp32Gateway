@@ -2,6 +2,7 @@
   const FLOW_EPS_W = 0.5;
   const SVG_NS = "http:" + "//www.w3.org/2000/svg";
   const feeds = global.WattcyclePlugFeeds;
+  const streamEdge = global.WattcycleHomeStreamEdge;
 
   function fmtW(value) {
     if (value === undefined || value === null || Number.isNaN(value)) {
@@ -11,9 +12,10 @@
   }
 
   function fmtSigned(prefix, value, valid) {
-    if (!valid) return prefix + " -- W";
+    if (!valid) return prefix ? prefix + " -- W" : "-- W";
     const n = Math.round(Number(value));
-    return prefix + " " + (n >= 0 ? "+" : "") + n + " W";
+    const body = (n >= 0 ? "+" : "") + n + " W";
+    return prefix ? prefix + " " + body : body;
   }
 
   function setText(id, text) {
@@ -105,16 +107,16 @@
     const acLive = !!ac.linkFresh || !!gw.ac5000Link;
     const acValid = acLive && !!ac.meterValid;
     const ac5000W = acValid ? Number(ac.batteryPowerW) || 0 : 0;
-    const streamGridW = acValid ? Number(ac.gridPowerW) || 0 : 0;
     const streamSoc = acValid ? Number(ac.socPercent) : NaN;
     const otherRaw = gridValid ? gridW - gridPlugsW : NaN;
     const otherW = Number.isFinite(otherRaw) ? Math.max(0, otherRaw) : NaN;
-    let streamInjecting = false;
-    if (acValid && Math.abs(streamGridW) > FLOW_EPS_W) {
-      streamInjecting = streamGridW < 0;
-    } else if (acValid && ac5000W < 0) {
-      streamInjecting = -ac5000W - streamPlugsW > FLOW_EPS_W;
-    }
+    const edge = acValid
+      ? streamEdge.edgeModel(ac5000W, Number(ac.consumptionW), streamPlugsW)
+      : { edgeW: NaN, active: false, injecting: false, acOutW: streamPlugsW };
+    const streamLaneActive =
+      edge.active ||
+      (acValid && Math.abs(ac5000W) > FLOW_EPS_W) ||
+      streamPlugsW > FLOW_EPS_W;
     return {
       link: link,
       sm: sm,
@@ -125,11 +127,13 @@
       acLive: acLive,
       acValid: acValid,
       ac5000W: ac5000W,
-      streamGridW: streamGridW,
+      streamEdgeW: edge.edgeW,
+      streamEdgeActive: edge.active,
+      streamLaneActive: streamLaneActive,
+      streamInjecting: edge.injecting,
       streamSoc: streamSoc,
       otherRaw: otherRaw,
       otherW: otherW,
-      streamInjecting: streamInjecting,
       groups: splitPlugs(plugs.authorized),
     };
   }
@@ -141,6 +145,9 @@
     if (model.link) parts.push("Smart Meter live");
     parts.push(model.acValid ? "EF Stream live" : "EF Stream offline");
     if (model.streamInjecting) parts.push("injecting to grid");
+    else if (model.streamEdgeActive && model.streamEdgeW < 0) {
+      parts.push("UPS importing");
+    }
     if (model.streamPlugsW > FLOW_EPS_W) {
       parts.push("AC out " + Math.round(model.streamPlugsW) + " W");
     }
@@ -165,22 +172,27 @@
   }
 
   function paintHomeStreamLane(model) {
-    const streamActive = model.streamPlugsW > FLOW_EPS_W;
     setText(
       "homeLblStreamSoc",
       Number.isFinite(model.streamSoc) ? Math.round(model.streamSoc) + "%" : "--%"
     );
     setText("homeLblAc5000W", fmtSigned("batt", model.ac5000W, model.acValid));
-    setText("homeLblStreamGridW", fmtSigned("grid", model.streamGridW, model.acValid));
     setText("homeLblStreamPlugsW", "AC " + Math.round(model.streamPlugsW) + " W");
-    setLinkNode("homeNodeAc5000", model.acLive || streamActive);
-    setEdge(
-      "homeEdgeGridAc",
-      (model.acValid &&
-        (Math.abs(model.ac5000W) > FLOW_EPS_W || Math.abs(model.streamGridW) > FLOW_EPS_W)) ||
-        streamActive,
-      model.streamInjecting
+    setText(
+      "homeLblStreamEdgeW",
+      fmtSigned("", model.streamEdgeW, model.acValid && Number.isFinite(model.streamEdgeW))
     );
+    const edgeLbl = document.getElementById("homeLblStreamEdgeW");
+    if (edgeLbl) {
+      edgeLbl.classList.toggle("flow-balance-pos", model.streamInjecting);
+      edgeLbl.classList.toggle(
+        "flow-balance-neg",
+        model.streamEdgeActive && model.streamEdgeW < 0
+      );
+    }
+    setLinkNode("homeNodeAc5000", model.acLive || model.streamPlugsW > FLOW_EPS_W);
+    // reverse=true → Stream→Grid (injection); fwd = Grid→Stream
+    setEdge("homeEdgeGridAc", model.streamLaneActive, model.streamInjecting);
     setEdge("homeEdgeStreamPlugs", model.groups.stream.length > 0, false);
     paintChips("homeStreamPlugChips", model.groups.stream, 116);
   }
@@ -192,17 +204,17 @@
     if (!hint) return;
     if (!Number.isFinite(model.otherRaw)) {
       hint.textContent =
-        "Other = unmetered import load (SM − grid plugs, floored at 0). Export shows on Grid.";
+        "Grid = Smart Meter. Stream↔Grid edge = −batt − AC (+ inject). Other = SM − grid plugs (min 0).";
     } else if (model.otherRaw < 0) {
       hint.textContent =
         "Other floored at 0 W (SM − plugs = " +
         Math.round(model.otherRaw) +
-        " W). Net export is on Grid; Stream batt/grid show injection.";
+        " W). Stream↔Grid arrow follows batt−AC balance.";
     } else {
       hint.textContent =
         "Other = unmetered import " +
         Math.round(model.otherW) +
-        " W (SM − grid plugs). Stream batt/grid/AC are separate.";
+        " W. Edge label is Stream↔Grid (+ inject / − UPS import).";
     }
   }
 

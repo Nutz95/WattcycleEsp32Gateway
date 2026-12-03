@@ -11,7 +11,7 @@ namespace {
 constexpr int kHomeGridY = 56;
 constexpr int kHomeLoadY = 200;
 constexpr int kHomeLoadH = 92;
-constexpr int kHomeAcH = 148;
+constexpr int kHomeAcH = 120;
 constexpr int kHomeLoadW = 132;
 constexpr int kHomeChipY = 360;
 constexpr int kHomeChipH = 40;
@@ -132,10 +132,9 @@ void P4HomeView::mountLoads(lv_obj_t* parent) {
   acCard_ = makeCard(parent, 174, kHomeLoadY, kHomeLoadW, kHomeAcH);
   acSoc_ = makeValueLabel(acCard_);
   acBatt_ = makeValueLabel(acCard_);
-  acGrid_ = makeValueLabel(acCard_);
   acPlugsWatts_ = makeValueLabel(acCard_);
-  lv_obj_t* acVals[] = {acSoc_, acBatt_, acGrid_, acPlugsWatts_};
-  layoutCardText(acCard_, "EF Stream", acVals, 4);
+  lv_obj_t* acVals[] = {acSoc_, acBatt_, acPlugsWatts_};
+  layoutCardText(acCard_, "EF Stream", acVals, 3);
   armCard(navigator_, acCard_, HubPage::Ac5000);
 
   otherCard_ = makeCard(parent, 324, kHomeLoadY, kHomeLoadW, kHomeLoadH);
@@ -174,6 +173,10 @@ void P4HomeView::mountEdges(lv_obj_t* parent) {
   edgeGridAcPts_[1] = {static_cast<lv_coord_t>(174 + kHomeLoadW / 2),
                        static_cast<lv_coord_t>(loadTop - 2)};
   edgeGridAc_ = makeLine(parent, edgeGridAcPts_);
+  edgeGridAcWatts_ = makeValueLabel(parent);
+  lv_obj_set_width(edgeGridAcWatts_, 88);
+  lv_obj_set_style_text_align(edgeGridAcWatts_, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_pos(edgeGridAcWatts_, gridMidX - 8, (gridBottom + loadTop) / 2 - 10);
 
   edgeGridOtherPts_[0] = {static_cast<lv_coord_t>(gridMidX), static_cast<lv_coord_t>(gridBottom + 2)};
   edgeGridOtherPts_[1] = {static_cast<lv_coord_t>(324 + kHomeLoadW / 2),
@@ -335,12 +338,25 @@ void P4HomeView::apply(const P4HomeFlow& flow) {
     }
   }
   setSignedLine(acBatt_, flow.ac5000Valid, "batt", flow.ac5000W);
-  setSignedLine(acGrid_, flow.streamGridValid, "grid", flow.streamGridW);
   char acLine[24];
   std::snprintf(acLine, sizeof(acLine), "AC %d W", flow.streamPlugsW);
   lv_label_set_text(acPlugsWatts_, acLine);
   lv_obj_set_style_text_color(acPlugsWatts_,
                               lv_color_hex(flow.streamPlugsW > 0 ? kAccent : kMuted), 0);
+  if (edgeGridAcWatts_ != nullptr) {
+    if (!flow.streamEdgeValid) {
+      lv_label_set_text(edgeGridAcWatts_, "-- W");
+      lv_obj_set_style_text_color(edgeGridAcWatts_, lv_color_hex(kMuted), 0);
+    } else {
+      char edgeLine[16];
+      std::snprintf(edgeLine, sizeof(edgeLine), "%+d W", flow.streamEdgeW);
+      lv_label_set_text(edgeGridAcWatts_, edgeLine);
+      lv_obj_set_style_text_color(
+          edgeGridAcWatts_,
+          lv_color_hex(flow.streamEdgeW < 0 ? kDanger : kAccent),
+          0);
+    }
+  }
   paintRadio(acCard_, flow.ac5000Link || flow.streamPlugsW > 0 ? P4Link::Up : P4Link::Down);
 
   setWattsLabel(otherWatts_, flow.gridValid, flow.otherW);

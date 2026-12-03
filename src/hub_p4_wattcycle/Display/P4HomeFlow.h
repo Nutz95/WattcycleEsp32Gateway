@@ -26,10 +26,11 @@ struct P4HomeFlow {
   bool ac5000Active = false;
   int ac5000W = 0;
   int ac5000Soc = 0;
-  /// STREAM Modbus grid port W (+ import / − export).
-  int streamGridW = 0;
-  bool streamGridValid = false;
-  /// True when Stream is exporting toward the house/grid (arrow Grid ← Stream).
+  /// Signed Grid↔Stream edge: + Stream→Grid (inject), − Grid→Stream (UPS import).
+  /// Derived as −batteryPowerW − AC_out (EcoFlow batt−AC), not Modbus UPS port.
+  int streamEdgeW = 0;
+  bool streamEdgeValid = false;
+  /// True when streamEdgeW > 0 (arrow Stream → Grid).
   bool streamInjecting = false;
   bool otherActive = false;
   int otherW = 0;

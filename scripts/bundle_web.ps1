@@ -125,6 +125,7 @@ $jsParts = @(
   "js\plugFeeds.js",
   "js\telemetryHistoryPush.js",
   "js\views\systemFlow.js",
+  "js\views\homeStreamEdge.js",
   "js\views\homeFlow.js",
   "js\views\dashboard.js",
   "js\views\solar.js",
