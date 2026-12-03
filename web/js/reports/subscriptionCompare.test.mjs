@@ -23,6 +23,8 @@ function loadSandbox() {
     "tariffPriceAt.js",
     "streamFeedSince.js",
     "costing.js",
+    "gridLedger.js",
+    "plugEnergy.js",
     "reportsCostMemo.js",
     "subscriptionFeeProrata.js",
     "subscriptionCompareRows.js",
@@ -34,6 +36,9 @@ function loadSandbox() {
   }
   sandbox.WattcyclePlugFeeds = {
     feedOf: function () {
+      return "grid";
+    },
+    fingerprint: function () {
       return "grid";
     },
   };
@@ -60,7 +65,7 @@ test("compare marks unavailable when catalog missing", () => {
   assert.equal(base.unavailable, true);
 });
 
-test("compare manual vs base with fees", () => {
+test("compare uses SM import as energy bill", () => {
   const sandbox = loadSandbox();
   const cfg = sandbox.WattcycleSubscriptionMigrate.defaultSubscriptionConfig();
   cfg.activeId = "manual_hphc";
@@ -73,20 +78,22 @@ test("compare manual vs base with fees", () => {
   };
   cfg.profiles.trv_base.rate = 0.2;
   cfg.profiles.trv_base.feePerMonth = 19.88;
-  const plugDay = {
+  const packDay = {
     date: "2026-11-13",
-    plugs: [
-      {
-        id: "p1",
-        wh: 1000,
-        points: [
-          { t: Date.parse("2026-11-13T10:00:00Z"), p: 1000 },
-          { t: Date.parse("2026-11-13T11:00:00Z"), p: 1000 },
-        ],
-      },
+    hasSmartMeter: true,
+    smartPoints: [
+      { t: Date.parse("2026-11-13T10:00:00Z"), p: 1000 },
+      { t: Date.parse("2026-11-13T11:00:00Z"), p: 1000 },
     ],
+    streamPoints: [],
+    ecoPoints: [],
   };
-  const result = sandbox.WattcycleSubscriptionCompareRows.compare(cfg, [plugDay], "month", 30);
+  const result = sandbox.WattcycleSubscriptionCompareRows.compare(
+    cfg,
+    [packDay],
+    "month",
+    30
+  );
   const manual = result.rows.find(function (r) {
     return r.profileId === "manual_hphc";
   });
@@ -95,6 +102,7 @@ test("compare manual vs base with fees", () => {
   });
   assert.equal(manual.unavailable, false);
   assert.equal(base.unavailable, false);
+  assert.ok(manual.energyCost > 0);
   assert.ok(base.feeCost > 0);
   assert.equal(manual.feeCost, 0);
   assert.ok(Number.isFinite(base.vsActive));

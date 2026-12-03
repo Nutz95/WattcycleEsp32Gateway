@@ -18,22 +18,25 @@
         );
     global.WattcycleReportsPeriodLoad.syncPlugWhFromCost(plugRoll, costs.plugCost);
     global.WattcycleReportsComparePanel.notePeriod(
-      args.plugDays,
+      args.packDays,
       args.periodId,
-      args.dayCount,
-      costs.streamSinceYmd
+      args.dayCount
     );
     args.renderFlow(packRoll, costs.flowCost, costs.ecoCost, costs.ecoMonthBars || null);
-    args.renderPlugs(plugRoll, costs.plugCost);
+    args.renderPlugs(plugRoll, costs.plugCost, costs.ledger || null);
     if (args.shouldRenderCompare && args.shouldRenderCompare()) {
       global.WattcycleReportsComparePanel.render(args.tariffConfig);
     }
     const pricingNote = args.blocked ? " Costing blocked: " + args.blocked : "";
-    const streamNote = costs.streamSinceYmd
-      ? " Stream-AC HC from " +
-        global.WattcycleDateFormat.ymdToDmy(costs.streamSinceYmd) +
-        " (1st Smart Meter day)."
-      : " Stream-AC HC off (no Smart Meter history in range).";
+    const ledger = costs.ledger;
+    const smNote =
+      !args.blocked && ledger
+        ? " SM bill " +
+          (Number.isFinite(ledger.billCost) ? ledger.billCost.toFixed(2) : "—") +
+          " €; Stream credit " +
+          (Number.isFinite(ledger.creditCost) ? ledger.creditCost.toFixed(2) : "—") +
+          " €."
+        : "";
     return (
       "Loaded " +
       args.packDays.filter(Boolean).length +
@@ -45,7 +48,7 @@
       args.dayCount +
       "." +
       pricingNote +
-      (args.blocked ? "" : streamNote)
+      smNote
     );
   }
 

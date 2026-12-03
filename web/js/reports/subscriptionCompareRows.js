@@ -21,7 +21,7 @@
     return incomplete;
   }
 
-  function costPlugsForProfile(subscription, profileId, plugDays, streamSinceYmd) {
+  function costSmBillForProfile(subscription, profileId, packDays) {
     const draft = Object.assign({}, global.WattcycleSubscriptionMigrate.migrate(subscription), {
       activeId: profileId,
     });
@@ -32,30 +32,21 @@
         unavailable: true,
         reason: view.meta.reason || "unavailable",
         energyCost: NaN,
-        buckets: global.WattcycleReportsCosting.emptyBuckets(),
+        creditCost: NaN,
       };
     }
-    const buckets = global.WattcycleReportsCosting.emptyBuckets();
-    const memo = global.WattcycleReportsCostMemo;
-    const configFp = memo ? memo.fingerprint(view) : "";
-    (plugDays || []).forEach(function (day) {
-      if (!day) return;
-      const dayBuckets = memo
-        ? memo.costPlugDay(view, day, streamSinceYmd, configFp, profileId)
-        : global.WattcycleReportsCosting.costPlugDay(view, day, streamSinceYmd);
-      global.WattcycleReportsCosting.mergeBuckets(buckets, dayBuckets);
-    });
+    const bill = global.WattcycleReportsGridLedger.costSmBillPeriod(view, packDays);
     return {
       profileId: profileId,
       unavailable: false,
       reason: null,
-      energyCost: buckets.totalCost,
-      buckets: buckets,
+      energyCost: bill.billCost,
+      creditCost: bill.creditCost,
     };
   }
 
-  function buildRow(cfg, id, plugDays, dateList, periodId, dayCount, streamSinceYmd) {
-    const priced = costPlugsForProfile(cfg, id, plugDays, streamSinceYmd);
+  function buildRow(cfg, id, packDays, dateList, periodId, dayCount) {
+    const priced = costSmBillForProfile(cfg, id, packDays);
     const labels = global.WattcycleSubscriptionIds.PROFILE_LABELS;
     const incomplete =
       id === "trv_tempo" ? countTempoIncompleteDays(cfg, dateList) : 0;
@@ -66,6 +57,7 @@
         unavailable: true,
         reason: priced.reason,
         energyCost: NaN,
+        creditCost: NaN,
         feeCost: NaN,
         total: NaN,
         vsActive: null,
@@ -77,28 +69,34 @@
     const feeCost = cfg.includeSubscriptionFee
       ? global.WattcycleSubscriptionFeeProrata.feeForPeriod(monthly, periodId, dayCount)
       : 0;
+    const netEnergy = priced.energyCost + (priced.creditCost || 0);
     return {
       profileId: id,
       label: labels[id] || id,
       unavailable: false,
       reason: null,
       energyCost: priced.energyCost,
+      creditCost: priced.creditCost,
       feeCost: feeCost,
-      total: priced.energyCost + feeCost,
+      total: netEnergy + feeCost,
       vsActive: null,
       incompleteDays: incomplete,
       active: id === cfg.activeId,
     };
   }
 
-  function compare(subscription, plugDays, periodId, dayCount, streamSinceYmd) {
+  function compare(subscription, packDays, periodId, dayCount) {
     const cfg = global.WattcycleSubscriptionMigrate.migrate(subscription);
     const ids = enabledProfileIds(cfg);
-    const dateList = (plugDays || []).map(function (d) {
-      return d && d.date;
-    });
+    const dateList = (packDays || [])
+      .map(function (d) {
+        return d && d.date;
+      })
+      .filter(function (value, index, all) {
+        return value && all.indexOf(value) === index;
+      });
     const rows = ids.map(function (id) {
-      return buildRow(cfg, id, plugDays, dateList, periodId, dayCount, streamSinceYmd);
+      return buildRow(cfg, id, packDays, dateList, periodId, dayCount);
     });
     const activeRow = rows.find(function (row) {
       return row.active && !row.unavailable && Number.isFinite(row.total);

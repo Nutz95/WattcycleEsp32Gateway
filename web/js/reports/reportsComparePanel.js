@@ -1,16 +1,14 @@
 (function (global) {
-  let lastPlugDays = null;
+  let lastPackDays = null;
   let lastPeriodId = "month";
   let lastDayCount = 0;
-  let lastStreamSinceYmd = null;
   let cached = null;
   let renderToken = 0;
 
-  function notePeriod(plugDays, periodId, dayCount, streamSinceYmd) {
-    lastPlugDays = plugDays || null;
+  function notePeriod(packDays, periodId, dayCount) {
+    lastPackDays = packDays || null;
     lastPeriodId = periodId || "month";
     lastDayCount = Number(dayCount) || 0;
-    lastStreamSinceYmd = streamSinceYmd || null;
     cached = null;
   }
 
@@ -22,13 +20,9 @@
     const fp = global.WattcycleReportsCostMemo
       ? global.WattcycleReportsCostMemo.fingerprint(tariffConfig)
       : String(Date.now());
-    return [
-      fp,
-      lastPeriodId,
-      lastDayCount,
-      lastStreamSinceYmd || "",
-      lastPlugDays ? lastPlugDays.length : 0,
-    ].join("|");
+    return [fp, lastPeriodId, lastDayCount, lastPackDays ? lastPackDays.length : 0].join(
+      "|"
+    );
   }
 
   function paintHost(host, result) {
@@ -44,7 +38,7 @@
     ) {
       return;
     }
-    if (!tariffConfig || !lastPlugDays) {
+    if (!tariffConfig || !lastPackDays) {
       host.textContent = "Chargez une période (Refresh) pour comparer.";
       return;
     }
@@ -64,10 +58,9 @@
       }
       const result = global.WattcycleSubscriptionCompareRows.compare(
         tariffConfig,
-        lastPlugDays,
+        lastPackDays,
         lastPeriodId,
-        lastDayCount,
-        lastStreamSinceYmd
+        lastDayCount
       );
       if (token !== renderToken) {
         return;
