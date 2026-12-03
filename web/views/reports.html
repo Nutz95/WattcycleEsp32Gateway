@@ -73,17 +73,26 @@
 
   <div class="reports-panel" data-reports-panel="plugs" hidden>
     <div class="metrics">
-      <article><span>Plugs total</span><strong id="repPlugsTotal">—</strong></article>
-      <article><span>Est. cost</span><strong id="repPlugsCost">—</strong></article>
+      <article><span>SM import bill</span><strong id="repSmBill">—</strong></article>
+      <article><span>Grid plugs cost</span><strong id="repGridPlugsCost">—</strong></article>
+      <article><span>Stream pass-through</span><strong id="repStreamPassCost">—</strong></article>
+      <article><span>Stream inject credit</span><strong id="repStreamCredit">—</strong></article>
+      <article><span>Stream self Wh</span><strong id="repStreamSelfWh">—</strong></article>
+      <article><span>Plugs billable Wh</span><strong id="repPlugsTotal">—</strong></article>
+      <article><span>Billable plugs €</span><strong id="repPlugsCost">—</strong></article>
       <article><span>Économie HC vs HP</span><strong id="repPlugsSavings">—</strong></article>
     </div>
+    <p class="hint" id="repPlugsLedgerHint">
+      Facture = Smart Meter import. Prises grid + pass-through Stream sont attributives; self-use UPS
+      n’est pas re-facturé. Injection Stream = crédit au tarif du moment.
+    </p>
     <div class="charts">
       <figure>
-        <figcaption>Per-plug energy (HP / HC)</figcaption>
+        <figcaption>Per-plug billable energy (HP / HC)</figcaption>
         <canvas id="chartRepPlugBars" width="860" height="180"></canvas>
       </figure>
       <figure>
-        <figcaption>Share by plug</figcaption>
+        <figcaption>Share by plug (billable)</figcaption>
         <canvas id="chartRepPlugPie" width="420" height="180"></canvas>
       </figure>
     </div>
@@ -107,7 +116,7 @@
   </div>
 
   <div class="reports-panel" data-reports-panel="compare" hidden>
-    <p class="hint">Coût plugs par abonnement enabled, avec abo €/mois proratisé et écart vs l’actif. Rafraîchir la période pour recalculer.</p>
+    <p class="hint">Facture Smart Meter (import) par abonnement enabled, crédit injection Stream, abo proratisé, écart vs l’actif.</p>
     <div id="reportsCompareHost" class="table-wrap"></div>
   </div>
 

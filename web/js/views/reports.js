@@ -75,8 +75,7 @@
       global.WattcycleReportsSolarCharts.renderSolar(lastFlow.roll, lastPeriodId);
     }
     if (activePanel === "plugs" && lastPlugs) {
-      const currency = (tariffConfig && tariffConfig.currency) || "EUR";
-      global.WattcycleReportsPlugCharts.render(lastPlugs.roll, lastPlugs.cost, currency);
+      renderPlugs(lastPlugs.roll, lastPlugs.cost, lastPlugs.ledger);
     }
     if (activePanel === "compare") {
       global.WattcycleReportsComparePanel.render(tariffConfig);
@@ -124,12 +123,25 @@
     }
   }
 
-  function renderPlugs(roll, cost) {
-    lastPlugs = { roll: roll, cost: cost };
+  function renderPlugs(roll, cost, ledger) {
+    lastPlugs = { roll: roll, cost: cost, ledger: ledger || null };
     const currency = (tariffConfig && tariffConfig.currency) || "EUR";
     const blocked = pricingBlockedMessage();
     setText("repPlugsTotal", fmtWh(roll.totalWh));
     setText("repPlugsCost", blocked ? "—" : fmtCost(cost.totalCost, currency));
+    if (ledger && !blocked) {
+      setText("repSmBill", fmtCost(ledger.billCost, currency));
+      setText("repGridPlugsCost", fmtCost(ledger.gridPlugs.totalCost, currency));
+      setText("repStreamPassCost", fmtCost(ledger.streamPassthrough.totalCost, currency));
+      setText("repStreamCredit", fmtCost(ledger.creditCost, currency));
+      setText("repStreamSelfWh", fmtWh(ledger.streamSelfWh));
+    } else {
+      setText("repSmBill", "—");
+      setText("repGridPlugsCost", "—");
+      setText("repStreamPassCost", "—");
+      setText("repStreamCredit", "—");
+      setText("repStreamSelfWh", "—");
+    }
     const savings = blocked
       ? {}
       : global.WattcycleReportsCosting.hcVersusHpSavings(pricingConfig(), cost);
