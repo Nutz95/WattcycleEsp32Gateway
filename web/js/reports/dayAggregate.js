@@ -95,6 +95,8 @@
       ecoPoints: parsed.eco,
       smartPoints: parsed.smart || [],
       hasSmartMeter: !!(parsed.smart && parsed.smart.length),
+      streamPoints: parsed.stream || [],
+      hasStream: !!(parsed.stream && parsed.stream.length),
     };
   }
 

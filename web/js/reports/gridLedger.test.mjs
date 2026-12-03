@@ -67,8 +67,8 @@ test("Stream injection creates negative credit cost", () => {
   const sandbox = loadSandbox();
   const config = pricing(sandbox);
   const streamPoints = [
-    { t: Date.parse("2026-11-13T10:00:00Z"), grid: -800, load: 200, batt: -600 },
-    { t: Date.parse("2026-11-13T11:00:00Z"), grid: -800, load: 200, batt: -600 },
+    { t: Date.parse("2026-11-13T10:00:00Z"), ups: -800, load: 200, batt: -600 },
+    { t: Date.parse("2026-11-13T11:00:00Z"), ups: -800, load: 200, batt: -600 },
   ];
   const credit = sandbox.WattcycleReportsGridLedger.costStreamInjectCreditDay(
     config,
@@ -81,8 +81,8 @@ test("Stream injection creates negative credit cost", () => {
 test("pass-through share rises when UPS imports while loaded", () => {
   const sandbox = loadSandbox();
   const points = [
-    { t: Date.parse("2026-11-13T10:00:00Z"), grid: 500, load: 500, batt: 0 },
-    { t: Date.parse("2026-11-13T11:00:00Z"), grid: 500, load: 500, batt: 0 },
+    { t: Date.parse("2026-11-13T10:00:00Z"), ups: 500, load: 500, batt: 0 },
+    { t: Date.parse("2026-11-13T11:00:00Z"), ups: 500, load: 500, batt: 0 },
   ];
   const shares = sandbox.WattcycleReportsGridLedger.streamCoverageShares(points);
   assert.ok(shares.passShare > 0.9);
@@ -106,8 +106,8 @@ test("stream plug billable uses pass-through share not all-HC", () => {
     ],
   };
   const streamPoints = [
-    { t: Date.parse("2026-11-13T10:00:00Z"), grid: 1000, load: 1000, batt: 0 },
-    { t: Date.parse("2026-11-13T11:00:00Z"), grid: 1000, load: 1000, batt: 0 },
+    { t: Date.parse("2026-11-13T10:00:00Z"), ups: 1000, load: 1000, batt: 0 },
+    { t: Date.parse("2026-11-13T11:00:00Z"), ups: 1000, load: 1000, batt: 0 },
   ];
   const split = sandbox.WattcycleReportsGridLedger.costPlugDay(
     config,
@@ -137,8 +137,8 @@ test("self-covered UPS load is not billable pass-through", () => {
     ],
   };
   const streamPoints = [
-    { t: Date.parse("2026-11-13T10:00:00Z"), grid: 0, load: 1000, batt: -1000 },
-    { t: Date.parse("2026-11-13T11:00:00Z"), grid: 0, load: 1000, batt: -1000 },
+    { t: Date.parse("2026-11-13T10:00:00Z"), ups: 0, load: 1000, batt: -1000 },
+    { t: Date.parse("2026-11-13T11:00:00Z"), ups: 0, load: 1000, batt: -1000 },
   ];
   const split = sandbox.WattcycleReportsGridLedger.costPlugDay(
     config,
@@ -175,8 +175,8 @@ test("grid vs stream feed split into ledger buckets", () => {
     ],
   };
   const streamPoints = [
-    { t: Date.parse("2026-11-13T10:00:00Z"), grid: 500, load: 500, batt: 0 },
-    { t: Date.parse("2026-11-13T11:00:00Z"), grid: 500, load: 500, batt: 0 },
+    { t: Date.parse("2026-11-13T10:00:00Z"), ups: 500, load: 500, batt: 0 },
+    { t: Date.parse("2026-11-13T11:00:00Z"), ups: 500, load: 500, batt: 0 },
   ];
   const ledger = sandbox.WattcycleReportsGridLedger.buildDayLedger(
     config,
@@ -199,8 +199,8 @@ test("costSmBillPeriod merges import and inject credit across days", () => {
         { t: Date.parse("2026-11-13T11:00:00Z"), p: 1000 },
       ],
       streamPoints: [
-        { t: Date.parse("2026-11-13T10:00:00Z"), grid: -500, load: 0, batt: -500 },
-        { t: Date.parse("2026-11-13T11:00:00Z"), grid: -500, load: 0, batt: -500 },
+        { t: Date.parse("2026-11-13T10:00:00Z"), ups: -500, load: 0, batt: -500 },
+        { t: Date.parse("2026-11-13T11:00:00Z"), ups: -500, load: 0, batt: -500 },
       ],
     },
   ]);

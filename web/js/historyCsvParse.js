@@ -61,15 +61,32 @@
     });
   }
 
+  function pushStreamRow(stream, cols, t) {
+    // v5: stream_ok,stream_soc,stream_batt_w,stream_grid_w,stream_load_w at 24..28
+    // `ups` = Modbus UPS port W (CSV stream_grid_w). Not the live Home batt−AC edge.
+    if (cols.length < 29 || cols[24] !== "1") return;
+    stream.push({
+      t: t,
+      soc: Number(cols[25]),
+      batt: Number(cols[26]),
+      ups: Number(cols[27]),
+      load: Number(cols[28]),
+    });
+  }
+
   function parsePackDay(csv) {
     // v1: epoch,soc,pack_v,pack_a,pack_w,solar_v,solar_a,solar_w,pack_ok,solar_ok
     // v2: + pack_ah,mos_c,pcb_c,solar_wh,solar_ah + eco columns
     // v4: + sm_ok,sm_grid_w,sm_energy_wh
+    // v5: + stream_ok,stream_soc,stream_batt_w,stream_grid_w,stream_load_w
     const pack = [];
     const solar = [];
     const eco = [];
     const smart = [];
-    if (!csv) return { pack: pack, solar: solar, eco: eco, smart: smart };
+    const stream = [];
+    if (!csv) {
+      return { pack: pack, solar: solar, eco: eco, smart: smart, stream: stream };
+    }
     const lines = csv.split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i].trim();
@@ -84,8 +101,9 @@
       if (cols[9] === "1") pushSolarRow(solar, cols, t, hasExt);
       pushEcoRow(eco, cols, t);
       pushSmartMeterRow(smart, cols, t);
+      pushStreamRow(stream, cols, t);
     }
-    return { pack: pack, solar: solar, eco: eco, smart: smart };
+    return { pack: pack, solar: solar, eco: eco, smart: smart, stream: stream };
   }
 
   function parsePlugsDay(csv) {

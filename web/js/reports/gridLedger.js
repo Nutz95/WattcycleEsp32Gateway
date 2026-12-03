@@ -30,7 +30,7 @@
       const cur = streamPoints[i];
       const dtH = (cur.t - prev.t) / 3600000;
       if (dtH <= 0 || dtH > 1) continue;
-      const upsImportW = Math.max(0, Number(prev.grid) || 0);
+      const upsImportW = Math.max(0, Number(prev.ups) || 0);
       const upsAcOutW = Math.max(0, Number(prev.load) || 0);
       const passThroughW = Math.min(upsImportW, upsAcOutW);
       const selfW = Math.max(0, upsAcOutW - passThroughW);
@@ -66,7 +66,7 @@
     api().applyIntegrated(
       buckets,
       "stream_inject",
-      api().integratePowerByBand(config, streamPoints || [], "grid", "export"),
+      api().integratePowerByBand(config, streamPoints || [], "ups", "export"),
       true
     );
     return buckets;

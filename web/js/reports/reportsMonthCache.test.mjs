@@ -72,8 +72,8 @@ test("complete-month plug costing invalidates after feed retag", async () => {
         { t: Date.parse("2026-01-02T11:00:00Z"), p: 100 },
       ],
       streamPoints: [
-        { t: Date.parse("2026-01-02T10:00:00Z"), grid: 0, load: 1000, batt: -1000 },
-        { t: Date.parse("2026-01-02T11:00:00Z"), grid: 0, load: 1000, batt: -1000 },
+        { t: Date.parse("2026-01-02T10:00:00Z"), ups: 0, load: 1000, batt: -1000 },
+        { t: Date.parse("2026-01-02T11:00:00Z"), ups: 0, load: 1000, batt: -1000 },
       ],
       hasStream: true,
     },
