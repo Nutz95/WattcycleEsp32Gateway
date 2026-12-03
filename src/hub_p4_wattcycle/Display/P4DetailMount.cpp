@@ -106,7 +106,7 @@ void P4DetailPages::mount(lv_obj_t* parent) {
   static const char* solarNames[] = {"Power", "Voltage", "Current", "Today Wh", "Today Ah", "Temp",
                                     "Link", "Security"};
   static const char* ecoNames[] = {"SOC", "Battery", "AC out", "DC out", "USB", "Link", "Security"};
-  static const char* streamNames[] = {"SOC", "Battery", "Grid", "PV", "Consumption", "AC-out plugs",
+  static const char* streamNames[] = {"SOC", "Battery", "UPS port", "PV", "Consumption", "AC-out plugs",
                                       "Link", "Modbus err"};
   static const char* tempNames[] = {"MOS", "PCB", "Probe 1", "Probe 2"};
   static const char* alertNames[] = {"Protection", "Fault", "Note"};
