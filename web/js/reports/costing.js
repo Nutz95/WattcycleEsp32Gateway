@@ -80,7 +80,8 @@
     return buckets.byEquipment[equipment];
   }
 
-  function accumulateSegment(buckets, bandName, equipment, wh, rate) {
+  /// asCredit=true stores negative € (injection / avoided) while Wh stay positive.
+  function accumulateSegment(buckets, bandName, equipment, wh, rate, asCredit) {
     if (!(wh > 0)) return;
     if (!buckets.byBand[bandName]) {
       buckets.byBand[bandName] = { wh: 0, cost: 0 };
@@ -89,7 +90,8 @@
     if (!equip.byBand[bandName]) {
       equip.byBand[bandName] = { wh: 0, cost: 0 };
     }
-    const cost = (wh / 1000) * (Number.isFinite(rate) ? rate : 0);
+    const signed = (wh / 1000) * (Number.isFinite(rate) ? rate : 0);
+    const cost = asCredit ? -signed : signed;
     buckets.byBand[bandName].wh += wh;
     buckets.byBand[bandName].cost += cost;
     equip.wh += wh;
@@ -100,20 +102,25 @@
     buckets.totalCost += cost;
   }
 
-  function integratePowerByBand(config, points, powerKey) {
+  /// mode "export" = |negative power|; default/import = positive only.
+  function integratePowerByBand(config, points, powerKey, mode) {
     const byBand = {};
     let total = 0;
-    for (let i = 1; i < points.length; i += 1) {
+    for (let i = 1; i < (points || []).length; i += 1) {
       const prev = points[i - 1];
       const cur = points[i];
       const dtH = (cur.t - prev.t) / 3600000;
       if (dtH <= 0 || dtH > 1) continue;
-      const p = Number(prev[powerKey]);
-      if (!Number.isFinite(p) || p <= 0) continue;
+      const raw = Number(prev[powerKey]);
+      if (!Number.isFinite(raw)) continue;
+      const p = mode === "export" ? (raw < 0 ? -raw : 0) : raw > 0 ? raw : 0;
+      if (!(p > 0)) continue;
       const wh = p * dtH;
       const band = resolveBand(config, prev.t);
       const name = band ? band.name : "unpriced";
-      if (!byBand[name]) byBand[name] = { wh: 0, rate: band ? Number(band.euroPerKwh) : 0 };
+      if (!byBand[name]) {
+        byBand[name] = { wh: 0, rate: band ? Number(band.euroPerKwh) : 0 };
+      }
       byBand[name].wh += wh;
       if (band) byBand[name].rate = Number(band.euroPerKwh);
       total += wh;
@@ -141,10 +148,14 @@
   }
 
   /// Scale sample Wh-per-band so totals match meterWh (Shelly counter), then price.
+  /// Explicit meterWh <= 0 stays empty (Stream self-use share).
   function allocateMeterWh(config, points, powerKey, meterWh) {
-    const integrated = integratePowerByBand(config, points, powerKey);
-    const target = Number.isFinite(meterWh) && meterWh > 0 ? meterWh : integrated.total;
     const allocated = {};
+    if (Number.isFinite(meterWh) && meterWh <= 0) {
+      return allocated;
+    }
+    const integrated = integratePowerByBand(config, points || [], powerKey, "import");
+    const target = Number.isFinite(meterWh) && meterWh > 0 ? meterWh : integrated.total;
     if (!(target > 0)) return allocated;
     if (integrated.total > 0) {
       const scale = target / integrated.total;
@@ -156,37 +167,46 @@
       });
       return allocated;
     }
-    // No usable power samples: bill whole meter Wh on the band at mid-span (or unpriced).
     const mid =
-      points.length > 0 ? points[Math.floor(points.length / 2)].t : Date.now();
+      points && points.length > 0
+        ? points[Math.floor(points.length / 2)].t
+        : Date.now();
     const band = resolveBand(config, mid);
-    const name = band ? band.name : "unpriced";
-    allocated[name] = {
+    allocated[band ? band.name : "unpriced"] = {
       wh: target,
       rate: band ? Number(band.euroPerKwh) : 0,
     };
     return allocated;
   }
 
-  function applyAllocation(buckets, equipment, allocated) {
+  function applyAllocation(buckets, equipment, allocated, asCredit) {
     Object.keys(allocated).forEach(function (name) {
       const row = allocated[name];
-      const rate = Number.isFinite(row.rate) ? row.rate : 0;
-      accumulateSegment(buckets, name, equipment, row.wh, rate);
-    });
-  }
-
-  function costPowerSeries(config, points, powerKey, equipment, buckets) {
-    const integrated = integratePowerByBand(config, points, powerKey);
-    Object.keys(integrated.byBand).forEach(function (name) {
       accumulateSegment(
         buckets,
         name,
         equipment,
-        integrated.byBand[name].wh,
-        integrated.byBand[name].rate
+        row.wh,
+        Number.isFinite(row.rate) ? row.rate : 0,
+        !!asCredit
       );
     });
+  }
+
+  function applyIntegrated(buckets, equipment, integrated, asCredit) {
+    Object.keys(integrated.byBand).forEach(function (name) {
+      const row = integrated.byBand[name];
+      accumulateSegment(buckets, name, equipment, row.wh, row.rate, !!asCredit);
+    });
+  }
+
+  function costPowerSeries(config, points, powerKey, equipment, buckets) {
+    applyIntegrated(
+      buckets,
+      equipment,
+      integratePowerByBand(config, points, powerKey, "import"),
+      false
+    );
   }
 
   function costPackDay(config, dayAgg) {
@@ -201,43 +221,6 @@
     const buckets = emptyBuckets();
     if (!dayAgg) return buckets;
     costPowerSeries(config, dayAgg.ecoPoints || [], "acIn", "eco_ac_in", buckets);
-    return buckets;
-  }
-
-  /// Stream-AC plugs run from UPS energy charged mostly in HC — bill as HC.
-  function allocateStreamSelfUse(config, meterWh) {
-    const rates = findNamedRates(config);
-    const rate = Number.isFinite(rates.hc)
-      ? rates.hc
-      : Number.isFinite(rates.cheapest)
-        ? rates.cheapest
-        : 0;
-    return {
-      HC: { wh: meterWh > 0 ? meterWh : 0, rate: rate },
-    };
-  }
-
-  /// streamSinceYmd: first Smart Meter history day; before that, Stream tags are ignored.
-  function costPlugDay(config, plugDay, streamSinceYmd) {
-    const buckets = emptyBuckets();
-    if (!plugDay || !plugDay.plugs) return buckets;
-    const since = streamSinceYmd || null;
-    plugDay.plugs.forEach(function (plug) {
-      const key = "plug:" + plug.id;
-      const meterWh =
-        typeof plug.wh === "number"
-          ? plug.wh
-          : global.WattcycleReportsPlugEnergy.plugDayWh(plug);
-      const useStream = global.WattcycleReportsStreamFeedSince.isStreamFeedOnDay(
-        plug.id,
-        plugDay.date,
-        since
-      );
-      const allocated = useStream
-        ? allocateStreamSelfUse(config, meterWh)
-        : allocateMeterWh(config, plug.points || [], "p", meterWh);
-      applyAllocation(buckets, key, allocated);
-    });
     return buckets;
   }
 
@@ -292,9 +275,14 @@
 
   global.WattcycleReportsCosting = {
     bandAt: bandAt,
+    resolveBand: resolveBand,
+    integratePowerByBand: integratePowerByBand,
+    accumulateSegment: accumulateSegment,
+    allocateMeterWh: allocateMeterWh,
+    applyAllocation: applyAllocation,
+    applyIntegrated: applyIntegrated,
     costPackDay: costPackDay,
     costEcoDay: costEcoDay,
-    costPlugDay: costPlugDay,
     mergeBuckets: mergeBuckets,
     emptyBuckets: emptyBuckets,
     hcVersusHpSavings: hcVersusHpSavings,
