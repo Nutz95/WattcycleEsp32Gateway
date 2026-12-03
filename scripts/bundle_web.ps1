@@ -109,6 +109,7 @@ $jsParts = @(
   "js\reports\tariffEditor.js",
   "js\reports\streamFeedSince.js",
   "js\reports\costing.js",
+  "js\reports\gridLedger.js",
   "js\reports\barChart.js",
   "js\reports\pieChart.js",
   "js\reports\reportsBandColors.js",
