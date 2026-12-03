@@ -29,6 +29,8 @@ function loadSandbox() {
     "tariffPriceAt.js",
     "streamFeedSince.js",
     "costing.js",
+    "gridLedger.js",
+    "plugEnergy.js",
     "reportsCostMemo.js",
     "reportsChartAxis.js",
     "reportsEcoBarCategories.js",
@@ -65,7 +67,15 @@ test("complete-month plug costing invalidates after feed retag", async () => {
       packPoints: [],
       ecoPoints: [],
       hasSmartMeter: true,
-      smartPoints: [{ t: Date.parse("2026-01-02T10:00:00Z"), w: 100 }],
+      smartPoints: [
+        { t: Date.parse("2026-01-02T10:00:00Z"), p: 100 },
+        { t: Date.parse("2026-01-02T11:00:00Z"), p: 100 },
+      ],
+      streamPoints: [
+        { t: Date.parse("2026-01-02T10:00:00Z"), grid: 0, load: 1000, batt: -1000 },
+        { t: Date.parse("2026-01-02T11:00:00Z"), grid: 0, load: 1000, batt: -1000 },
+      ],
+      hasStream: true,
     },
   ];
   const plugDays = [
@@ -83,39 +93,40 @@ test("complete-month plug costing invalidates after feed retag", async () => {
       ],
     },
   ];
-  sandbox.WattcyclePlugFeeds.fingerprint = function () {
-    return "feed-grid";
-  };
   sandbox.WattcyclePlugFeeds.feedOf = function () {
     return "grid";
   };
-  const first = await sandbox.WattcycleReportsMonthCache.costPeriod(
+  sandbox.WattcyclePlugFeeds.fingerprint = function () {
+    return "grid-only";
+  };
+  const gridCosts = await sandbox.WattcycleReportsMonthCache.costPeriod(
     packDays,
     plugDays,
     pricing,
     null,
     "year"
   );
-  sandbox.WattcyclePlugFeeds.fingerprint = function () {
-    return "feed-stream";
-  };
   sandbox.WattcyclePlugFeeds.feedOf = function () {
     return "streamAc";
   };
-  const second = await sandbox.WattcycleReportsMonthCache.costPeriod(
+  sandbox.WattcyclePlugFeeds.fingerprint = function () {
+    return "stream-retag";
+  };
+  const streamCosts = await sandbox.WattcycleReportsMonthCache.costPeriod(
     packDays,
     plugDays,
     pricing,
     null,
     "year"
   );
-  assert.ok(first.plugCost.totalWh > 0);
-  assert.ok(second.plugCost.totalWh > 0);
-  // Stream self-use bills at HC; grid path can differ once feeds retag.
-  assert.notEqual(
-    JSON.stringify(first.plugCost.byBand),
-    JSON.stringify(second.plugCost.byBand)
-  );
+  assert.ok(gridCosts.plugCost.totalWh > 900);
+  assert.ok(streamCosts.plugCost.totalWh < 100);
+  assert.ok(streamCosts.ledger.streamSelfWh > 900);
+});
+
+test("month record key uses v3 ledger prefix", () => {
+  const sandbox = loadSandbox();
+  assert.ok(sandbox.WattcycleReportsMonthCache.recordKey("2026-01", "abc", "feed").startsWith("v3|"));
 });
 
 test("complete months are before the current UTC month", () => {

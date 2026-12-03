@@ -36,8 +36,9 @@
     return "";
   }
 
+  /// v3: SM ledger + Stream pass-through (invalidates pre-ledger all-HC months).
   function recordKey(yyyymm, tariffFp, feedFp) {
-    return "v2|" + yyyymm + "|" + tariffFp + "|" + (feedFp || "");
+    return "v3|" + yyyymm + "|" + tariffFp + "|" + (feedFp || "");
   }
 
   /// Complete UTC months are immutable for Reports; only the current month stays live.
@@ -112,9 +113,9 @@
   ) {
     const costing = global.WattcycleReportsCosting;
     const memo = global.WattcycleReportsCostMemo;
+    const ledgerApi = global.WattcycleReportsGridLedger;
     const flowCost = costing.emptyBuckets();
     const ecoCost = costing.emptyBuckets();
-    const plugCost = costing.emptyBuckets();
     const ecoBands = { HP: 0, HC: 0, other: 0 };
     packDays.forEach(function (day) {
       if (!day) return;
@@ -126,13 +127,12 @@
       ecoBands.HC += split.HC || 0;
       ecoBands.other += split.other || 0;
     });
-    plugDays.forEach(function (day) {
-      if (!day) return;
-      costing.mergeBuckets(
-        plugCost,
-        memo.costPlugDay(pricingConfig, day, streamSinceYmd, tariffFp, "active")
-      );
-    });
+    const ledger = ledgerApi.buildPeriodLedger(
+      pricingConfig,
+      packDays,
+      plugDays,
+      streamSinceYmd
+    );
     return {
       key: recordKey(yyyymm, tariffFp, feedFp),
       yyyymm: yyyymm,
@@ -142,7 +142,8 @@
       savedAt: Date.now(),
       flowCost: flowCost,
       ecoCost: ecoCost,
-      plugCost: plugCost,
+      plugCost: ledgerApi.billablePlugBuckets(ledger),
+      ledger: ledger,
       ecoBands: ecoBands,
     };
   }
@@ -159,7 +160,8 @@
       record = await getMonth(yyyymm, ctx.tariffFp, ctx.feedFp);
       if (
         record &&
-        ((record.streamSinceYmd || null) !== (ctx.streamSinceYmd || null) ||
+        (!record.ledger ||
+          (record.streamSinceYmd || null) !== (ctx.streamSinceYmd || null) ||
           (record.feedFp || "") !== (ctx.feedFp || ""))
       ) {
         record = null;
@@ -182,6 +184,28 @@
     return record;
   }
 
+  function uniqueMonths(packByMonth, plugByMonth) {
+    return Object.keys(packByMonth)
+      .concat(Object.keys(plugByMonth))
+      .filter(function (value, index, all) {
+        return all.indexOf(value) === index;
+      })
+      .sort();
+  }
+
+  function mergeMonthIntoTotals(totals, record) {
+    global.WattcycleReportsCosting.mergeBuckets(totals.flowCost, record.flowCost);
+    global.WattcycleReportsCosting.mergeBuckets(totals.ecoCost, record.ecoCost);
+    global.WattcycleReportsCosting.mergeBuckets(totals.plugCost, record.plugCost);
+    if (totals.ledger && record.ledger) {
+      global.WattcycleReportsGridLedger.mergeLedger(totals.ledger, record.ledger);
+    }
+    totals.ecoMonthBars.push({
+      label: record.yyyymm.slice(5, 7),
+      values: record.ecoBands || { HP: 0, HC: 0, other: 0 },
+    });
+  }
+
   async function costPeriod(packDays, plugDays, pricingConfig, blocked, periodId) {
     if (blocked || periodId !== "year" || !global.WattcycleReportsCostMemo) {
       return global.WattcycleReportsPeriodLoad.applyCosts(
@@ -191,55 +215,45 @@
         blocked
       );
     }
-    const tariffFp = global.WattcycleReportsCostMemo.fingerprint(pricingConfig);
-    const feedFp = feedFingerprint();
-    const today = global.WattcycleHistoryDayCache.utcToday();
     const streamSinceYmd =
       global.WattcycleReportsStreamFeedSince.earliestSmartMeterDay(packDays);
     const packByMonth = groupDaysByMonth(packDays);
     const plugByMonth = groupDaysByMonth(plugDays);
-    const months = Object.keys(packByMonth)
-      .concat(Object.keys(plugByMonth))
-      .filter(function (value, index, all) {
-        return all.indexOf(value) === index;
-      })
-      .sort();
-    const flowCost = global.WattcycleReportsCosting.emptyBuckets();
-    const ecoCost = global.WattcycleReportsCosting.emptyBuckets();
-    const plugCost = global.WattcycleReportsCosting.emptyBuckets();
-    const ecoMonthBars = [];
+    const months = uniqueMonths(packByMonth, plugByMonth);
+    const totals = {
+      flowCost: global.WattcycleReportsCosting.emptyBuckets(),
+      ecoCost: global.WattcycleReportsCosting.emptyBuckets(),
+      plugCost: global.WattcycleReportsCosting.emptyBuckets(),
+      ledger: global.WattcycleReportsGridLedger.emptyLedger(),
+      ecoMonthBars: [],
+    };
     const ctx = {
       packByMonth: packByMonth,
       plugByMonth: plugByMonth,
-      tariffFp: tariffFp,
-      feedFp: feedFp,
-      today: today,
+      tariffFp: global.WattcycleReportsCostMemo.fingerprint(pricingConfig),
+      feedFp: feedFingerprint(),
+      today: global.WattcycleHistoryDayCache.utcToday(),
       streamSinceYmd: streamSinceYmd,
       pricingConfig: pricingConfig,
     };
     for (let m = 0; m < months.length; m += 1) {
-      const record = await resolveMonthRecord(ctx, months[m]);
-      global.WattcycleReportsCosting.mergeBuckets(flowCost, record.flowCost);
-      global.WattcycleReportsCosting.mergeBuckets(ecoCost, record.ecoCost);
-      global.WattcycleReportsCosting.mergeBuckets(plugCost, record.plugCost);
-      ecoMonthBars.push({
-        label: months[m].slice(5, 7),
-        values: record.ecoBands || { HP: 0, HC: 0, other: 0 },
-      });
+      mergeMonthIntoTotals(totals, await resolveMonthRecord(ctx, months[m]));
       await yieldUi();
     }
     return {
-      flowCost: flowCost,
-      ecoCost: ecoCost,
-      plugCost: plugCost,
+      flowCost: totals.flowCost,
+      ecoCost: totals.ecoCost,
+      plugCost: totals.plugCost,
+      ledger: totals.ledger,
       streamSinceYmd: streamSinceYmd,
-      ecoMonthBars: ecoMonthBars,
+      ecoMonthBars: totals.ecoMonthBars,
     };
   }
 
   global.WattcycleReportsMonthCache = {
     monthOf: monthOf,
     isCompleteMonth: isCompleteMonth,
+    recordKey: recordKey,
     costPeriod: costPeriod,
   };
 })(window);
