@@ -50,39 +50,9 @@
     return buckets;
   }
 
-  function feedFingerprint() {
-    if (global.WattcyclePlugFeeds && global.WattcyclePlugFeeds.fingerprint) {
-      return global.WattcyclePlugFeeds.fingerprint();
-    }
-    return "";
-  }
-
-  function costPlugDay(config, day, streamSinceYmd, configFp, profileKey) {
-    if (!day) {
-      return global.WattcycleReportsCosting.emptyBuckets();
-    }
-    const key =
-      "plug|" +
-      (profileKey || "active") +
-      "|" +
-      (configFp || fingerprint(config)) +
-      "|" +
-      (streamSinceYmd || "") +
-      "|" +
-      feedFingerprint();
-    const slot = memoSlot(day);
-    if (slot[key]) {
-      return slot[key];
-    }
-    const buckets = global.WattcycleReportsCosting.costPlugDay(config, day, streamSinceYmd);
-    slot[key] = buckets;
-    return buckets;
-  }
-
   global.WattcycleReportsCostMemo = {
     fingerprint: fingerprint,
     costEcoDay: costEcoDay,
     costPackDay: costPackDay,
-    costPlugDay: costPlugDay,
   };
 })(window);
