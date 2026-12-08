@@ -172,6 +172,10 @@
       clearInterval(refreshTimer);
     }
     refreshTimer = setInterval(refresh, 2000);
+    // Tariff catalog lives in browser IndexedDB; Refresh+Sync hub after login when stale.
+    if (window.WattcycleTariffClientBootstrap) {
+      window.WattcycleTariffClientBootstrap.runAfterLogin().catch(function () {});
+    }
   }
 
   window.WattcycleAuth.bootstrap(startDashboard);

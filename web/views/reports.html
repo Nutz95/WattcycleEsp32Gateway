@@ -26,6 +26,7 @@
   <div class="subtabs" role="tablist" aria-label="Reports panels">
     <button type="button" class="subtab active" data-reports-tab="flow">Energy flow</button>
     <button type="button" class="subtab" data-reports-tab="solar">Solar</button>
+    <button type="button" class="subtab" data-reports-tab="smartmeter">Smart Meter</button>
     <button type="button" class="subtab" data-reports-tab="plugs">Plugs</button>
     <button type="button" class="subtab" data-reports-tab="compare">Comparatif</button>
     <button type="button" class="subtab" data-reports-tab="tariffs">Tariffs</button>
@@ -61,12 +62,51 @@
     <p class="hint" id="repSolarAhHint">XT369P Ah is preferred over Wh when panel voltage swings.</p>
     <div class="charts">
       <figure>
-        <figcaption>Solar capacity (Ah)</figcaption>
+        <figcaption>Solar Ah — bars = per day/month · line = period cumul</figcaption>
         <canvas id="chartRepSolarBars" width="860" height="180"></canvas>
       </figure>
       <figure hidden>
         <figcaption>Solar capacity — selected day</figcaption>
         <canvas id="chartRepSolarDayAh" width="860" height="180"></canvas>
+      </figure>
+    </div>
+  </div>
+
+  <div class="reports-panel" data-reports-panel="smartmeter" hidden>
+    <div class="metrics">
+      <article><span>SM import</span><strong id="repSmImportWh">—</strong></article>
+      <article><span>SM bill</span><strong id="repSmImportCost">—</strong></article>
+      <article><span>Import HP</span><strong id="repSmHpWh">—</strong></article>
+      <article><span>Import HC</span><strong id="repSmHcWh">—</strong></article>
+      <article><span>HC residual</span><strong id="repSmHcResidual">—</strong></article>
+      <article><span>HP surplus</span><strong id="repSmHpSurplus">—</strong></article>
+      <article><span>Shift savings</span><strong id="repSmShiftSavings">—</strong></article>
+      <article><span>Export gratis</span><strong id="repSmExportWh">—</strong></article>
+      <article><span>Export opp. cost</span><strong id="repSmExportOpp">—</strong></article>
+    </div>
+    <p class="hint" id="repSmHint">
+      Facture = import Smart Meter. Inject Stream already lowers SM. Export = don gratuit (0 €).
+    </p>
+    <div class="charts">
+      <figure>
+        <figcaption>SM import — HP / HC · cumul</figcaption>
+        <canvas id="chartRepSmImportBars" width="860" height="180"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Delta — HC residual vs HP surplus (local/batterie)</figcaption>
+        <canvas id="chartRepSmDeltaBars" width="860" height="180"></canvas>
+      </figure>
+      <figure>
+        <figcaption>SM export gratis (surinjection)</figcaption>
+        <canvas id="chartRepSmExportBars" width="860" height="180"></canvas>
+      </figure>
+      <figure hidden id="repSmDayFigure">
+        <figcaption>Smart Meter power — selected day</figcaption>
+        <label class="hint" for="repSmShowPlugsCurve">
+          <input type="checkbox" id="repSmShowPlugsCurve" />
+          Show plugs total W (battery/local when plugs &gt; SM import)
+        </label>
+        <canvas id="chartRepSmDayPower" width="860" height="180"></canvas>
       </figure>
     </div>
   </div>

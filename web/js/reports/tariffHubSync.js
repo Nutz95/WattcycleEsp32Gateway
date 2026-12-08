@@ -174,6 +174,32 @@
     return false;
   }
 
+  /// After login: Refresh hub when stale/missing, Sync into IndexedDB, optional delayed re-Sync.
+  async function bootstrapClientCatalog(config, options) {
+    const opts = options || {};
+    let next = global.WattcycleSubscriptionMigrate.migrate(config);
+    const wantRefresh = !!opts.forceRefresh || needsPull(next);
+    let refreshRequested = false;
+    if (wantRefresh && !opts.skipRefresh) {
+      try {
+        await requestHubRefresh(next);
+        refreshRequested = true;
+      } catch (err) {
+        refreshRequested = false;
+      }
+    }
+    try {
+      next = await pullFromHub(next);
+    } catch (err) {
+      return { config: next, refreshRequested: false, resyncMs: 0 };
+    }
+    return {
+      config: next,
+      refreshRequested: refreshRequested,
+      resyncMs: refreshRequested ? 25000 : 0,
+    };
+  }
+
   global.WattcycleTariffHubSync = {
     mergeCatalog: mergeCatalog,
     mergeTempo: mergeTempo,
@@ -182,5 +208,6 @@
     requestHubRefresh: requestHubRefresh,
     powerKvaOf: powerKvaOf,
     needsPull: needsPull,
+    bootstrapClientCatalog: bootstrapClientCatalog,
   };
 })(window);
