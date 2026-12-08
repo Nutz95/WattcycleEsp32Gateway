@@ -46,26 +46,10 @@
 
   /// Day Ah from XT369P capacity counter (preferred) or integrated current.
   function solarAhFromSeries(solar) {
-    if (!solar || solar.length === 0) return 0;
-    const withAh = solar.filter(function (row) {
-      return Number.isFinite(row.ah);
-    });
-    if (withAh.length >= 2) {
-      const delta = withAh[withAh.length - 1].ah - withAh[0].ah;
-      if (Number.isFinite(delta) && delta >= 0) return delta;
-      return Math.max(0, withAh[withAh.length - 1].ah);
+    if (global.WattcycleReportsSolarAhSeries) {
+      return global.WattcycleReportsSolarAhSeries.solarAhFromSeries(solar);
     }
-    let ah = 0;
-    for (let i = 1; i < solar.length; i += 1) {
-      const prev = solar[i - 1];
-      const cur = solar[i];
-      const dtH = (cur.t - prev.t) / 3600000;
-      if (dtH <= 0 || dtH > 1) continue;
-      const amps = Number(prev.i);
-      if (!Number.isFinite(amps) || amps <= 0) continue;
-      ah += amps * dtH;
-    }
-    return ah;
+    return 0;
   }
 
   function aggregatePackDay(csv, date) {
