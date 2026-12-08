@@ -112,10 +112,13 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 - P4 AC5000 Modbus: User env `ECOFLOW_AC5000_HOST` (optional `ECOFLOW_AC5000_PORT`/`UNIT`); read-only 40519–40527; never write heartbeat 40608. Enable Local API/Modbus on STREAM in EcoFlow app if TCP :502 refuses.
 - Web hub menu: Reports sits just before Account; guest can enable a Reports tab bit (`kTabReports`) independently of History.
 - Shelly smoke authorize/config UX should mirror plugs but stay a separate smoke-detector domain stack — do not fold smoke into plugs.
-- After meaningful P4/web work, run thermo-nuclear code-quality review and prefer atomic commits.
+- After meaningful P4/web work, run thermo-nuclear code-quality review and prefer atomic commits (commit only when explicitly asked).
 - Prefer `dd/mm/yyyy` dates in P4 web UI and keep UTF-8 so symbols like `°` render cleanly (no mojibake separators).
 - Guest sessions must not expose MAC/IP/port or other network-identifying details.
 - Guest Account tab bits are append-only in `IGuestAccess` / `WattcycleGuestTabs` (Home + Smart Meter + AC5000/EF Stream after Reports); live SM grid requires Home or Smart Meter bit, never Overview alone.
+- Reports Smart Meter submenu after Solar: HP/HC import bars, cumul, and day detail; plugs−SM delta as HC residual / HP surplus; SM export as gratis opportunity cost (not bill credit); Stream inject already lowers SM import — do not double-count inject credit on the SM view.
+- Solar Reports: per-day production bars plus period cumul curve; Ah charts use dual Y-axis / niceCeil scaling.
+- Home Stream↔Grid edge uses batt−AC (not UPS Modbus as SM); costing ledger is SM-centric (import bill, Stream pass-through vs self, inject credit).
 
 ## Learned Workspace Facts
 
@@ -124,3 +127,4 @@ $env:BMS_BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
 - Authorized smoke detectors use a ~48 h online stale window because the hardware sleeps between reports; web Smoke tab + overview strip, panel Smoke page + overview LED card (click → Smoke page).
 - P4 web includes energy reports plus gzip-compressed history download with browser-side cache (today’s report stays refreshable).
 - EcoFlow Smart Meter Dual CT (ES81) bridge: LilyGO `bridge_ecoflow_smartmeter` (COM28), bk622 fields 515/616 → grid W, ESP-NOW magic `EFSM`; hub peer env `ESPNOW_SMARTMETER_BRIDGE_MAC` / `P4_SMARTMETER_MAC`.
+- Solar daily Wh/Ah use soft day-delta vs prior EOD baseline (not a hard XT369P midnight reset); lifetime totals stay on the meter counters.
