@@ -10,28 +10,26 @@
     return ah.toFixed(3) + " Ah";
   }
 
-  function buildAhCategories(days, periodId) {
+  function periodBuckets(days, periodId) {
+    const axis = global.WattcycleReportsChartAxis;
     const daily = (days || []).filter(Boolean);
     if (periodId === "year") {
-      const byMonth = {};
-      daily.forEach(function (day) {
-        const key = global.WattcycleReportsChartAxis.monthKey(day.date);
-        if (!byMonth[key]) byMonth[key] = 0;
-        byMonth[key] += Number(day.solarAh) || 0;
+      return axis.rollupByMonth(
+        daily,
+        function () {
+          return 0;
+        },
+        function (bag, day) {
+          return bag + (Number(day.solarAh) || 0);
+        }
+      ).map(function (row) {
+        return { label: row.label, ah: row.bag };
       });
-      return Object.keys(byMonth)
-        .sort()
-        .map(function (key) {
-          return {
-            label: key.slice(5, 7),
-            values: { Ah: byMonth[key] },
-          };
-        });
     }
     return daily.map(function (day) {
       return {
-        label: global.WattcycleReportsChartAxis.chartAxisLabel(day.date, periodId),
-        values: { Ah: Number(day.solarAh) || 0 },
+        label: axis.chartAxisLabel(day.date, periodId),
+        ah: Number(day.solarAh) || 0,
       };
     });
   }
@@ -82,18 +80,35 @@
       return;
     }
 
-    const cats = buildAhCategories(days, periodId);
+    const buckets = periodBuckets(days, periodId);
+    const cats = buckets.map(function (row) {
+      return { label: row.label, values: { Ah: row.ah } };
+    });
+    const cumul = global.WattcycleReportsCumulative
+      ? global.WattcycleReportsCumulative.cumulativePositive(
+          buckets.map(function (row) {
+            return row.ah;
+          })
+        )
+      : [];
+    const unit = periodId === "year" ? "month" : "day";
     global.WattcycleReportsBars.drawCategoryBars(document.getElementById("chartRepSolarBars"), cats, {
       bands: ["Ah"],
       bandColors: { Ah: "#38bdf8" },
       legend: true,
+      valueLabels: true,
       emptyLabel: "No solar Ah (need CSV with Ah / current)",
+      overlay: {
+        values: cumul,
+        color: "#c084fc",
+        label: "Cumul",
+      },
     });
     setText(
       "repSolarAhHint",
       "Bars = Ah produced per " +
-        (periodId === "year" ? "month" : "day") +
-        " from XT369P capacity (preferred over Wh under varying V)."
+        unit +
+        " (left axis + labels). Purple = period cumul (right axis). Soft-day Solar page uses the live UTC baseline."
     );
   }
 
