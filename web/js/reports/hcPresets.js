@@ -37,6 +37,16 @@
     return PRESETS[PRESETS.length - 1];
   }
 
+  function hcIntervalsOf(preset) {
+    if (preset && Array.isArray(preset.intervals) && preset.intervals.length) {
+      return preset.intervals.slice();
+    }
+    if (preset && preset.hc && preset.hc.start && preset.hc.end) {
+      return [{ start: preset.hc.start, end: preset.hc.end }];
+    }
+    return [{ start: "22:00", end: "06:00" }];
+  }
+
   function applyPresetToManualWindows(windows, presetId, hpRate, hcRate) {
     const preset = findPreset(presetId);
     if (!preset || preset.id === "custom" || !preset.hc || !preset.hp) {
@@ -67,6 +77,7 @@
   global.WattcycleHcPresets = {
     PRESETS: PRESETS,
     findPreset: findPreset,
+    hcIntervalsOf: hcIntervalsOf,
     applyPresetToManualWindows: applyPresetToManualWindows,
   };
 })(window);

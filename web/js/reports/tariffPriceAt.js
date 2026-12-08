@@ -37,7 +37,10 @@
 
   function priceManual(cfg, epochMs) {
     const windows = (cfg.profiles.manual_hphc && cfg.profiles.manual_hphc.windows) || [];
-    const band = global.WattcycleReportsCosting.bandAt({ windows: windows }, epochMs);
+    const band = global.WattcycleReportsCosting.bandAt(
+      { windows: windows, timezone: cfg.timezone || "Europe/Paris" },
+      epochMs
+    );
     if (!band) return null;
     return { band: band.name, euroPerKwh: Number(band.euroPerKwh), incomplete: false };
   }
@@ -52,7 +55,7 @@
     const prof = cfg.profiles.trv_hphc || {};
     if (!finiteRate(prof.hp) || !finiteRate(prof.hc)) return null;
     const preset = global.WattcycleHcPresets.findPreset(cfg.hcPresetId);
-    const intervals = (preset && preset.intervals) || [{ start: "22:00", end: "06:00" }];
+    const intervals = global.WattcycleHcPresets.hcIntervalsOf(preset);
     const minute = time.localMinute(epochMs, tz);
     let hc = false;
     intervals.forEach(function (iv) {
@@ -77,7 +80,9 @@
     const row = rates[color];
     if (!row) return { band: "Tempo?", euroPerKwh: 0, color: color, incomplete: true };
     const minute = time.localMinute(epochMs, tz);
-    const hc = time.isHcMinute(minute, "22:00", "06:00");
+    // Tempo Bleu HC is fixed by EDF — not the TRV HC/HP preset.
+    const TEMPO_HC = { start: "22:00", end: "06:00" };
+    const hc = time.isHcMinute(minute, TEMPO_HC.start, TEMPO_HC.end);
     const rate = hc ? row.hc : row.hp;
     if (!finiteRate(rate)) {
       return { band: "Tempo?", euroPerKwh: 0, color: color, incomplete: true };

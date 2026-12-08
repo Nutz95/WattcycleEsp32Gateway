@@ -32,7 +32,7 @@
     const prof = cfg.profiles.trv_hphc || {};
     if (!finiteRate(prof.hp) || !finiteRate(prof.hc)) return null;
     const preset = global.WattcycleHcPresets.findPreset(cfg.hcPresetId);
-    const hcIntervals = (preset && preset.intervals) || [{ start: "22:00", end: "06:00" }];
+    const hcIntervals = global.WattcycleHcPresets.hcIntervalsOf(preset);
     return [
       {
         id: "trv_hphc",
@@ -163,6 +163,7 @@
     const out = {
       currency: resolved.currency,
       windows: resolved.windows,
+      timezone: migrated.timezone || "Europe/Paris",
       meta: resolved,
     };
     if (resolved.mode === "tempo") {

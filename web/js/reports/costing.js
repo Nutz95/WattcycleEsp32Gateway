@@ -14,30 +14,26 @@
 
   /// Window-table matcher only. Tempo / catalog dispatch goes through resolveBand.
   function bandAt(config, epochMs) {
-    const date = new Date(epochMs);
-    const ymd =
-      date.getFullYear() +
-      "-" +
-      String(date.getMonth() + 1).padStart(2, "0") +
-      "-" +
-      String(date.getDate()).padStart(2, "0");
-    const minute = date.getHours() * 60 + date.getMinutes();
-    const dow = date.getDay();
+    const tz =
+      (config && config.timezone) ||
+      (config && config.subscription && config.subscription.timezone) ||
+      "Europe/Paris";
+    const clock = time.localClock(epochMs, tz);
     const windows = (config && config.windows) || [];
     for (let w = 0; w < windows.length; w += 1) {
       const win = windows[w];
-      if (!windowMatchesDate(win, ymd)) continue;
+      if (!windowMatchesDate(win, clock.ymd)) continue;
       const bands = win.bands || [];
       for (let b = 0; b < bands.length; b += 1) {
         const band = bands[b];
         if (Array.isArray(band.weekdays) && band.weekdays.length > 0) {
-          if (band.weekdays.indexOf(dow) < 0) continue;
+          if (band.weekdays.indexOf(clock.dow) < 0) continue;
         }
         const intervals = band.intervals || [];
         for (let i = 0; i < intervals.length; i += 1) {
           const start = time.parseHm(intervals[i].start);
           const end = time.parseHm(intervals[i].end);
-          if (time.inInterval(minute, start, end)) {
+          if (time.inInterval(clock.minute, start, end)) {
             return band;
           }
         }

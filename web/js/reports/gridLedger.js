@@ -51,11 +51,16 @@
   }
 
   function costGridImportDay(config, smartPoints) {
+    const points = smartPoints || [];
     const buckets = api().emptyBuckets();
-    api().applyIntegrated(
+    // Prefer today-active Wh counter: power×Δt inflates across sparse SM samples.
+    const meterWh = global.WattcycleReportsSmMeterWh
+      ? global.WattcycleReportsSmMeterWh.importWhFromCounter(points)
+      : NaN;
+    api().applyAllocation(
       buckets,
       "grid_import",
-      api().integratePowerByBand(config, smartPoints || [], "p", "import"),
+      api().allocateMeterWh(config, points, "p", meterWh),
       false
     );
     return buckets;
